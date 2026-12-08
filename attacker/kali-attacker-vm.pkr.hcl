@@ -17,6 +17,16 @@ variable "iso_checksum" {
   default = "sha256:db9cbed33edb45727d16911813c2434fcd1419585007884153be22a03b30ec2f"
 }
 
+variable "username" {
+  type = string
+  sensitive = true
+}
+
+variable "password" {
+  type = string
+  sensitive = true
+}
+
 source "qemu" "kali" {
   iso_url = "${path.root}/offline/iso/${var.iso_file}"
   iso_checksum = var.iso_checksum
@@ -32,4 +42,21 @@ source "qemu" "kali" {
   cpus = 2
   memory = 4096
   headless = true
+
+  http_content = {
+    "/preseed.cfg" = templatefile("${abspath(path.root)}/http/preseed.cfg", {
+      username = var.username
+      password = var.password
+    })
+  }
+  boot_wait = "5s"
+  boot_command = [
+    "<esc><wait>",
+    "/install.amd/vmlinuz initrd=/install.amd/initrd.gz ",
+    "auto=true priority=critical ",
+    "url=http://{{ .HTTPIP }}:{{ .HTTPPort }}/preseed.cfg ",
+    "locale=en_US.UTF-8 keymap=us hostname=kali domain=lab ",
+    "net.ifnames=0 biosdevname=0 ",
+    "--- quiet<enter>",
+  ]
 }
