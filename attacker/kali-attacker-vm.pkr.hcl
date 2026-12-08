@@ -66,3 +66,12 @@ source "qemu" "kali" {
   ssh_timeout = "90m"
   shutdown_command = "echo '${var.password}' | sudo -S systemctl poweroff"
 }
+
+build {
+  sources = ["source.qemu.kali"]
+
+  provisioner "shell" {
+    script = "${path.root}/scripts/01-install-tools.sh"
+    execute_command = "echo '${var.password}' | sudo -S -E bash '{{ .Path }}'"
+  }
+}
