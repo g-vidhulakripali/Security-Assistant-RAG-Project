@@ -59,4 +59,10 @@ source "qemu" "kali" {
     "net.ifnames=0 biosdevname=0 ",
     "--- quiet<enter>",
   ]
+
+  communicator = "ssh"
+  ssh_username = var.username
+  ssh_password = var.password
+  ssh_timeout = "90m"
+  shutdown_command = "echo '${var.password}' | sudo -S systemctl poweroff"
 }
