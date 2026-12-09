@@ -15,3 +15,6 @@ echo "deb [trusted=yes] file:$ISO $SUITE $COMPONENTS" > "$TMP/sources.list"
 APT=(-o Dir::Etc::sourcelist="$TMP/sources.list" -o Dir::Etc::sourceparts=-
      -o Dir::State::Lists="$TMP/lists" -o APT::Sandbox::User=root)
 
+apt-get "${APT[@]}" update
+apt-get "${APT[@]}" install -y --no-install-recommends $TOOLS
+
