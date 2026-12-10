@@ -18,3 +18,7 @@ APT=(-o Dir::Etc::sourcelist="$TMP/sources.list" -o Dir::Etc::sourceparts=-
 apt-get "${APT[@]}" update
 apt-get "${APT[@]}" install -y --no-install-recommends $TOOLS
 
+apt-get clean
+rm -rf "$TMP"
+umount "$ISO"
+echo "[kali] tools installed from the ISO: $(nmap --version | head -1)"
