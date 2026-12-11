@@ -140,7 +140,6 @@ wait_ip() {
     return 1
 }
 
-
 kali_exec() {       
     local req pid status out rc i
     req=$(python3 -c 'import json,sys; print(json.dumps({"execute": "guest-exec",
@@ -163,4 +162,36 @@ sys.exit(r.get("exitcode", 1))') && rc=0 || rc=$?
     done
     echo "timed out"; return 1
 }
+
+log "step 1: starting target (1 vCPU / 4 GB) on $NET"
+T0=$(date +%s)
+start_vm "$DOM_T" 1 4096 target-run.qcow2 "$MAC_T"
+log "waiting for target DHCP lease (up to ${TIMEOUT}s)..."
+TARGET_IP=$(wait_ip "$MAC_T" "$T0") || fail "target got no DHCP IP (network broken)"
+case "$TARGET_IP" in
+    "$SUBNET_PREFIX"*) ;;
+    *) fail "target IP $TARGET_IP is not in ${SUBNET_PREFIX}0/24 (network broken)" ;;
+esac
+log "target IP = $TARGET_IP"
+
+log "step 2: starting Kali on $NET"
+T0=$(date +%s)
+start_vm "$DOM_K" 2 4096 kali-run.qcow2 "$MAC_K"
+log "waiting for Kali DHCP lease (up to ${TIMEOUT}s)..."
+KALI_IP=$(wait_ip "$MAC_K" "$T0") || fail "Kali got no DHCP IP (network broken)"
+log "kali IP   = $KALI_IP"
+
+log "waiting for Kali guest agent..."
+for ((i = 0; i < TIMEOUT; i += 5)); do
+    $VIRSH qemu-agent-command "$DOM_K" '{"execute":"guest-ping"}' >/dev/null 2>&1 && break
+    sleep 5
+done
+$VIRSH qemu-agent-command "$DOM_K" '{"execute":"guest-ping"}' >/dev/null 2>&1 \
+    || fail "Kali guest agent not responding (cannot run ping inside Kali)"
+
+log "waiting for Kali to configure $KALI_IP on eth0..."
+for ((i = 0; i < 60; i++)); do
+    kali_exec /bin/sh -c "ip -4 -o addr show dev eth0" | grep -q "inet $KALI_IP/" && break
+    sleep 1
+done
 
