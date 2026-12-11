@@ -195,3 +195,29 @@ for ((i = 0; i < 60; i++)); do
     sleep 1
 done
 
+echo
+log "step 3: Kali ($KALI_IP) -> ping -c 3 $TARGET_IP"
+PING_OK=0
+for attempt in 1 2 3 4 5; do
+    if kali_exec /bin/ping -c 3 -W 2 "$TARGET_IP"; then PING_OK=1; break; fi
+    log "attempt $attempt/5 got no reply, retrying in 5s"
+    sleep 5
+done
+
+echo
+log "info: Kali -> internet (1.1.1.1), expected to be unreachable"
+if kali_exec /bin/ping -c 1 -W 3 1.1.1.1 >/dev/null; then
+    INET="REACHABLE (network is NOT isolated!)"
+else
+    INET="unreachable (isolated, as intended)"
+fi
+
+echo
+echo "------------------------------------------------------------"
+echo "  target IP : $TARGET_IP"
+echo "  kali   IP : $KALI_IP"
+echo "  internet  : $INET"
+echo "------------------------------------------------------------"
+[ "$PING_OK" = 1 ] || fail "no reply from target $TARGET_IP"
+echo "RESULT: PASS - Kali ($KALI_IP) reached target ($TARGET_IP)"
+
