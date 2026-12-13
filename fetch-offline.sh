@@ -102,7 +102,7 @@ if [ ! -x "$BIN/packer" ] || ! "$BIN/packer" version | grep -q "v$PACKER_VERSION
 fi
 "$BIN/packer" version
 
-echo "step-> downloading qemu plugin for packer"
+echo "step-> 6 downloading qemu plugin for packer"
 export PACKER_PLUGIN_PATH="$ROOT/offline/packer-plugins" PACKER_CHECKPOINT_DISABLE=1
 mkdir -p "$PACKER_PLUGIN_PATH"
 "$BIN/packer" init target/rag.pkr.hcl
