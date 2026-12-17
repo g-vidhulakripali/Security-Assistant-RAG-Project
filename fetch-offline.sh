@@ -9,3 +9,23 @@ if [ "$(id -u)" != 0 ]; then
 fi
 
 OWNER="${SUDO_USER:-${LAB_USER:-root}}"
+PACKER_VERSION="1.16.3"
+
+HOST_PKGS="qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients
+           dnsmasq-base python3 kmod procps iproute2 rsync sudo
+           openssh-client virt-viewer
+           systemd systemd-sysv dbus"
+
+TARGET_PKGS="openssh-server sudo iputils-ping"
+KALI_PKGS="openssh-server sudo qemu-guest-agent iputils-ping iproute2 nmap curl netcat-traditional"
+
+ISOS=(
+  "target/offline/iso|debian-13.8.0-amd64-netinst.iso|https://cdimage.debian.org/cdimage/archive/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso|3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e"
+  "attacker/offline/iso|kali-linux-2026.3-installer-amd64.iso|https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-amd64.iso https://old.kali.org/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso|db9cbed33edb45727d16911813c2434fcd1419585007884153be22a03b30ec2f"
+)
+
+echo "step 1: installing curl to download files"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y --no-install-recommends curl ca-certificates apt-utils python3
+
