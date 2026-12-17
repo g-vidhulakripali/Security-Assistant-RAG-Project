@@ -29,3 +29,20 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends curl ca-certificates apt-utils python3
 
+echo "step 2: ISOs"
+for entry in "${ISOS[@]}"; do
+    IFS='|' read -r dir name urls sum <<< "$entry"
+    mkdir -p "$ROOT/$dir"
+    file="$ROOT/$dir/$name"
+    if [ -f "$file" ] && echo "$sum  $file" | sha256sum -c --status -; then
+        echo "  $name already there"; continue
+    fi
+    for url in $urls; do
+        echo "  downloading $url"
+        curl -fL --retry 3 -o "$file.tmp" "$url" && break
+    done
+    echo "$sum  $file.tmp" | sha256sum -c --status - \
+        || { echo "error:$name is  wrong,download again"; exit 1; }
+    mv "$file.tmp" "$file"
+    echo "  $name OK,verified"
+done
