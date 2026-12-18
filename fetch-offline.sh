@@ -81,3 +81,20 @@ rm -rf "$DEBS/partial" "$DEBS/lock" "$TMP"
 ( cd "$DEBS" && apt-ftparchive packages . > Packages )
 echo "  $(ls "$DEBS"/*.deb | wc -l) programs downloaded"
 
+echo "step:5 downloading packer"
+BIN="$ROOT/offline/bin"
+mkdir -p "$BIN"
+if [ ! -x "$BIN/packer" ] || ! "$BIN/packer" version | grep -q "v$PACKER_VERSION"; then
+    base="https://releases.hashicorp.com/packer/$PACKER_VERSION"
+    zip="packer_${PACKER_VERSION}_linux_amd64.zip"
+    tmp=$(mktemp -d)
+    curl -fsSL -o "$tmp/$zip" "$base/$zip"
+    curl -fsSL -o "$tmp/SUMS" "$base/packer_${PACKER_VERSION}_SHA256SUMS"
+    ( cd "$tmp" && grep " $zip\$" SUMS | sha256sum -c --status - ) \
+        || { echo "error: packer is wrong ,download again"; exit 1; }
+    python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extract("packer", sys.argv[2])' "$tmp/$zip" "$BIN"
+    chmod 0755 "$BIN/packer"
+    rm -rf "$tmp"
+fi
+"$BIN/packer" version
+echo "  sudo bash setup-host.sh && bash build-all.sh"
