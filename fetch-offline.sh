@@ -9,6 +9,7 @@ if [ "$(id -u)" != 0 ]; then
 fi
 
 OWNER="${SUDO_USER:-${LAB_USER:-root}}"
+
 PACKER_VERSION="1.16.3"
 
 HOST_PKGS="qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients
@@ -46,3 +47,18 @@ for entry in "${ISOS[@]}"; do
     mv "$file.tmp" "$file"
     echo "  $name OK,verified"
 done
+
+echo "step 3: checking iso"
+check_iso(){ local iso=$1 mnt missing=""; shift
+    mnt=$(mktemp -d)
+    mount -o loop,ro "$iso" "$mnt"
+    for p in "$@"; do
+ find "$mnt/pool" -name "${p}_*.deb" | grep -q . || missing="$missing $p"
+    done
+    umount "$mnt"; rmdir "$mnt"
+    [ -z "$missing" ] || { echo "error: $(basename "$iso") is missing:$missing"; exit 1; }
+    echo "  $(basename "$iso"): all of [$*] present"
+}
+check_iso "$ROOT/target/offline/iso/debian-13.8.0-amd64-netinst.iso" $TARGET_PKGS
+check_iso "$ROOT/attacker/offline/iso/kali-linux-2026.3-installer-amd64.iso" $KALI_PKGS
+
