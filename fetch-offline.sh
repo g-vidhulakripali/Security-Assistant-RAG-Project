@@ -97,4 +97,19 @@ if [ ! -x "$BIN/packer" ] || ! "$BIN/packer" version | grep -q "v$PACKER_VERSION
     rm -rf "$tmp"
 fi
 "$BIN/packer" version
+
+echo "step 6 : downloading qemu plugin for packer"
+export PACKER_PLUGIN_PATH="$ROOT/offline/packer-plugins" PACKER_CHECKPOINT_DISABLE=1
+mkdir -p "$PACKER_PLUGIN_PATH"
+"$BIN/packer" init target/rag.pkr.hcl
+"$BIN/packer" init attacker/kali.pkr.hcl
+
+for d in . target attacker; do
+    ( cd "$ROOT/$d/offline" && find . -type f ! -name SHA256SUMS -print0 | sort -z \
+        | xargs -0 sha256sum > SHA256SUMS )
+    chown -R "$OWNER": "$ROOT/$d/offline"
+done
+echo
+du -sh "$ROOT"/{offline,target/offline,attacker/offline}
+echo "evryhting is completed,copy project to the lab computer and test it:"
 echo "  sudo bash setup-host.sh && bash build-all.sh"
