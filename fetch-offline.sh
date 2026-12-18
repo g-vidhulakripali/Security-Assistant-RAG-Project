@@ -62,3 +62,22 @@ check_iso(){ local iso=$1 mnt missing=""; shift
 check_iso "$ROOT/target/offline/iso/debian-13.8.0-amd64-netinst.iso" $TARGET_PKGS
 check_iso "$ROOT/attacker/offline/iso/kali-linux-2026.3-installer-amd64.iso" $KALI_PKGS
 
+echo "step 4:downloading vm tools"
+DEBS="$ROOT/offline/debs"
+mkdir -p "$DEBS/partial"
+TMP=$(mktemp -d)
+mkdir -p "$TMP/lists/partial" "$TMP/cache"
+touch "$TMP/status"
+echo "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] https://deb.debian.org/debian trixie main" > "$TMP/sources.list"
+APT=(-o Dir::State="$TMP" -o Dir::State::status="$TMP/status"
+     -o Dir::State::Lists="$TMP/lists" -o Dir::Cache="$TMP/cache"
+     -o Dir::Cache::archives="$DEBS"
+     -o Dir::Etc::sourcelist="$TMP/sources.list" -o Dir::Etc::sourceparts=-
+     -o Dir::Etc::preferencesparts=- -o APT::Architecture=amd64
+     -o APT::Architectures=amd64 -o Debug::NoLocking=1)
+apt-get "${APT[@]}" update -q
+apt-get "${APT[@]}" install -y -q --download-only --no-install-recommends $HOST_PKGS >/dev/null
+rm -rf "$DEBS/partial" "$DEBS/lock" "$TMP"
+( cd "$DEBS" && apt-ftparchive packages . > Packages )
+echo "  $(ls "$DEBS"/*.deb | wc -l) programs downloaded"
+
