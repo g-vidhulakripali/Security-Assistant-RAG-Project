@@ -1,114 +1,108 @@
-import {ADMIN_API_TOKEN, ADMIN_API_URL} from "../Enum/EnvironmentVariable";
-import Axios from "axios";
-import {v4} from "uuid";
-
-export interface AdminApiData {
-    organizationSlug: string
-    worldSlug: string
-    roomSlug: string
-    mapUrlStart: string
-    tags: string[]
-    policy_type: number
-    userUuid: string
-    messages?: unknown[],
-    textures: CharacterTexture[]
-}
-
-export interface CharacterTexture {
-    id: number,
-    level: number,
-    url: string,
-    rights: string
-}
-
-export interface FetchMemberDataByUuidResponse {
-    uuid: string;
-    tags: string[];
-    textures: CharacterTexture[];
-    messages: unknown[];
-}
+import axios, { isAxiosError } from "axios";
+import type { MapDetailsData, RoomRedirect, ErrorApiData } from "@workadventure/messages";
+import { isMapDetailsData, isRoomRedirect, isErrorApiErrorData } from "@workadventure/messages";
+import * as Sentry from "@sentry/node";
+import { ADMIN_API_TOKEN, ADMIN_API_URL } from "../Enum/EnvironmentVariable";
+import { LivekitCredentialsResponse } from "./Repository/LivekitCredentialsResponse";
 
 class AdminApi {
-
-    async fetchMapDetails(organizationSlug: string, worldSlug: string, roomSlug: string|undefined): Promise<AdminApiData> {
+    async fetchLivekitCredentials(spaceId: string, playUri: string): Promise<LivekitCredentialsResponse> {
         if (!ADMIN_API_URL) {
-            return Promise.reject('No admin backoffice set!');
+            return Promise.reject(new Error("No admin backoffice set!"));
         }
 
-        const params: { organizationSlug: string, worldSlug: string, roomSlug?: string } = {
-            organizationSlug,
-            worldSlug
+        const params: { playUri: string } = {
+            playUri,
         };
 
-        if (roomSlug) {
-            params.roomSlug = roomSlug;
-        }
-
-        const res = await Axios.get(ADMIN_API_URL + '/api/map',
-            {
-                headers: {"Authorization": `${ADMIN_API_TOKEN}`},
-                params
-            }
-        )
-        return res.data;
-    }
-
-    async fetchMemberDataByUuid(uuid: string): Promise<FetchMemberDataByUuidResponse> {
-        if (!ADMIN_API_URL) {
-            return Promise.reject('No admin backoffice set!');
-        }
-        try {
-            const res = await Axios.get(ADMIN_API_URL+'/api/membership/'+uuid,
-                { headers: {"Authorization" : `${ADMIN_API_TOKEN}`} }
-            )
-            return res.data;
-        } catch (e) {
-            if (e?.response?.status == 404) {
-                // If we get an HTTP 404, the token is invalid. Let's perform an anonymous login!
-                console.warn('Cannot find user with uuid "'+uuid+'". Performing an anonymous login instead.');
-                return {
-                    uuid: v4(),
-                    tags: [],
-                    textures: [],
-                    messages: [],
-                }
-            } else {
-                throw e;
-            }
-        }
-    }
-
-    async fetchMemberDataByToken(organizationMemberToken: string): Promise<AdminApiData> {
-        if (!ADMIN_API_URL) {
-            return Promise.reject('No admin backoffice set!');
-        }
-        //todo: this call can fail if the corresponding world is not activated or if the token is invalid. Handle that case.
-        const res = await Axios.get(ADMIN_API_URL+'/api/login-url/'+organizationMemberToken,
-            { headers: {"Authorization" : `${ADMIN_API_TOKEN}`} }
-        )
-        return res.data;
-    }
-
-    async fetchCheckUserByToken(organizationMemberToken: string): Promise<AdminApiData> {
-        if (!ADMIN_API_URL) {
-            return Promise.reject('No admin backoffice set!');
-        }
-        //todo: this call can fail if the corresponding world is not activated or if the token is invalid. Handle that case.
-        const res = await Axios.get(ADMIN_API_URL+'/api/check-user/'+organizationMemberToken,
-            { headers: {"Authorization" : `${ADMIN_API_TOKEN}`} }
-        )
-        return res.data;
-    }
-
-    reportPlayer(reportedUserUuid: string, reportedUserComment: string, reporterUserUuid: string) {
-       return Axios.post(`${ADMIN_API_URL}/api/report`, {
-                reportedUserUuid,
-                reportedUserComment,
-                reporterUserUuid,
+        const res = await axios.get(new URL("api/livekit/credentials", ADMIN_API_URL).toString(), {
+            headers: {
+                Authorization: `${ADMIN_API_TOKEN ?? ""}`,
+                Accept: "application/json",
             },
-            {
-                headers: {"Authorization": `${ADMIN_API_TOKEN}`}
+            params,
+        });
+
+        return LivekitCredentialsResponse.parse(res.data);
+    }
+    async fetchMapDetails(playUri: string): Promise<MapDetailsData | RoomRedirect | ErrorApiData> {
+        if (!ADMIN_API_URL) {
+            return Promise.reject(new Error("No admin backoffice set!"));
+        }
+
+        const params: { playUri: string } = {
+            playUri,
+        };
+
+        try {
+            const res = await axios.get(new URL("api/map", ADMIN_API_URL).toString(), {
+                headers: {
+                    Authorization: `${ADMIN_API_TOKEN ?? ""}`,
+                    Accept: "application/json",
+                },
+                params,
             });
+
+            const mapDetailData = isMapDetailsData.safeParse(res.data);
+
+            if (mapDetailData.success) {
+                return mapDetailData.data;
+            }
+
+            const roomRedirect = isRoomRedirect.safeParse(res.data);
+            if (roomRedirect.success) {
+                return roomRedirect.data;
+            }
+
+            const errorData = isErrorApiErrorData.safeParse(res.data);
+            if (errorData.success) {
+                return errorData.data;
+            }
+
+            console.error(
+                "Invalid answer received from the admin for the /api/map endpoint. Errors:",
+                mapDetailData.error.issues,
+            );
+            Sentry.captureException(mapDetailData.error.issues);
+            console.error(roomRedirect.error.issues);
+            return {
+                status: "error",
+                type: "error",
+                title: "Invalid server response",
+                subtitle: "Something wrong happened while fetching map details!",
+                image: "",
+                code: "MAP_VALIDATION",
+                details: "The server answered with an invalid response. The administrator has been notified.",
+            };
+        } catch (err) {
+            let message = "Unknown error";
+            if (isAxiosError(err)) {
+                Sentry.captureException(
+                    `An error occurred during call to /api/map endpoint. HTTP Status: ${err.status ?? "none"}. ${
+                        err.message
+                    }`,
+                );
+                console.error(
+                    `An error occurred during call to /api/map endpoint. HTTP Status: ${err.status ?? "none"}.`,
+                    err,
+                );
+            } else {
+                Sentry.captureException(`An error occurred during call to /api/map endpoint.`);
+                console.error(`An error occurred during call to /api/map endpoint.`, err);
+            }
+            if (err instanceof Error) {
+                message = err.message;
+            }
+            return {
+                status: "error",
+                type: "error",
+                title: "Connection error",
+                subtitle: "Something wrong happened while fetching map details!",
+                image: "",
+                code: "ROOM_ACCESS_ERROR",
+                details: message,
+            };
+        }
     }
 }
 
