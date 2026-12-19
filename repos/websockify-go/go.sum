@@ -1,0 +1,6 @@
+github.com/SUASecLab/workadventure_admin_extensions v0.0.4 h1:RKzWf915GZuHuUJMm8O8U9m8iEcJfzmwWv3DjIqr0eU=
+github.com/SUASecLab/workadventure_admin_extensions v0.0.4/go.mod h1:t4N172W1SJ3kezAN40pNe1hgjqhDbEE4e/KDEPWd7DI=
+github.com/gorilla/websocket v1.5.3 h1:saDtZ6Pbx/0u+bgYQ3q96pZgCzfhKXGPqt7kZ72aNNg=
+github.com/gorilla/websocket v1.5.3/go.mod h1:YR8l580nyteQvAITg2hZ9XVh4b55+EU/adAjf1fMHhE=
+github.com/kataras/jwt v0.3.0 h1:tGEavBQKIM9FnfuL9Vf05h5Q3SOZufasPWEZd62qnAA=
+github.com/kataras/jwt v0.3.0/go.mod h1:JshALTOUeRnnSmGHe5OWiLepKNJqViODhL2hY4PowZg=
