@@ -1,0 +1,24 @@
+# VM images
+build-heaven
+build-heaven-exam
+build-iotlab
+build-kali
+build-suasploitable-basic
+build-suasploitable-cloud
+build-suasploitable-cms
+build-suasploitable-devbox
+CLOUD_OUTPUT_DIR
+CMS_OUTPUT_DIR
+DEVBOX_OUTPUT_DIR
+
+# Downloaded dependency files
+dependencies
+
+# Script to push exams to the university's fileserver
+files/pushExam.sh
+
+*.backup
+
+# Generated certificates for CA and servers
+files/ca/suaseclab.de.*
+files/ca/suasploitable_ca.*
