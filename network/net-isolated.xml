@@ -1,0 +1,17 @@
+<network>
+  <name>suaseclab-isolated</name>
+  <bridge name="virbr-suas" stp="on" delay="0"/>
+  <ip address="10.10.10.1" netmask="255.255.255.0">
+    <dhcp>
+      <range start="10.10.10.100" end="10.10.10.200">
+        <lease expiry="1" unit="hours"/>
+      </range>
+      <host mac="52:54:00:5a:00:10" name="target" ip="10.10.10.10">
+        <lease expiry="1" unit="hours"/>
+      </host>
+      <host mac="52:54:00:5a:00:20" name="kali" ip="10.10.10.20">
+        <lease expiry="1" unit="hours"/>
+      </host>
+    </dhcp>
+  </ip>
+</network>

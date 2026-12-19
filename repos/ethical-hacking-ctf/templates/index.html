@@ -1,0 +1,246 @@
+{{define "body"}}
+
+<body>
+    <nav class="navbar bg-body-tertiary">
+        <ul class="navbar-nav ms-auto">
+            <li class="nav-item">
+                <button class="btn btn-lg" id="theme-switch" style="margin-right: 0.5em;"></button>
+            </li>
+        </ul>
+    </nav>
+    <div class="container" style="margin-top:3rem;">
+        <h1>capture the flag!</h1>
+
+        {{template "successMessage" .}}
+        {{template "errorMessage" .}}
+
+        <h3>Overview about collected flags:</h3>
+        <br>
+
+        <div class="accordion" id="accordionCTF">
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#collapseOne" aria-expanded="false" aria-controls="collapseOne">
+                        Bash CTF
+                    </button>
+                </h2>
+                <div id="collapseOne" class="accordion-collapse collapse" data-bs-parent="#accordionCTF">
+                    <div class="accordion-body">
+                        Collected flags:<br>
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Flag</th>
+                                    <th scope="col">Description</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {{range .BashFlags}}
+                                <tr>
+                                    <td>{{.Flag}}</td>
+                                    <td>{{.Description}}</td>
+                                </tr>
+                                {{end}}
+                            </tbody>
+                        </table>
+                        <br>
+                        <p>Progress:</p>
+                        {{template "progressBar" (arr .BashProgress)}}
+                    </div>
+                </div>
+            </div>
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#collapseTwo" aria-expanded="false" aria-controls="collapseTwo">
+                        SUASploitable CTF
+                    </button>
+                </h2>
+                <div id="collapseTwo" class="accordion-collapse collapse" data-bs-parent="#accordionCTF">
+                    <div class="accordion-body">
+                        Collected flags:<br>
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Flag</th>
+                                    <th scope="col">Description</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {{range .SUASploitableFlags}}
+                                <tr>
+                                    <td>{{.Flag}}</td>
+                                    <td>{{.Description}}</td>
+                                </tr>
+                                {{end}}
+                            </tbody>
+                        </table>
+                        <br>
+                        <p>Progress:</p>
+                        {{template "progressBar" (arr .SUASploitableProgress)}}
+                    </div>
+                </div>
+            </div>
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#collapseThree" aria-expanded="false" aria-controls="collapseThree">
+                        Bonus CTF
+                    </button>
+                </h2>
+                <div id="collapseThree" class="accordion-collapse collapse" data-bs-parent="#accordionCTF">
+                    <div class="accordion-body">
+                        Collected flags:<br>
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Flag</th>
+                                    <th scope="col">Description</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {{range .BonusFlags}}
+                                <tr>
+                                    <td>{{.Flag}}</td>
+                                    <td>{{.Description}}</td>
+                                </tr>
+                                {{end}}
+                            </tbody>
+                        </table>
+                        <br>
+                        <p>Progress:</p>
+                        {{template "progressBar" (arr .BonusProgress)}}
+                    </div>
+                </div>
+            </div>
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#collapseFour" aria-expanded="false" aria-controls="collapseFour">
+                        Exam CTF
+                    </button>
+                </h2>
+                <div id="collapseFour" class="accordion-collapse collapse" data-bs-parent="#accordionCTF">
+                    <div class="accordion-body">
+                        Collected flags:<br>
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Flag</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {{range .ExamFlags}}
+                                <tr>
+                                    <td>{{.Flag}}</td>
+                                </tr>
+                                {{end}}
+                            </tbody>
+                        </table>
+                        <br>
+                        <p>Progress:</p>
+                        {{template "progressBar" (arr .ExamProgress)}}
+                        <br>
+                        <p>Please note:</p>
+                        <ul>
+                            <li>The number of collected flags and the progress bar serve only as progress indicator.
+                                They are not used to calculate your grade.</li>
+                            <li>Flags of the exam CTF have no description as the same flag may have different meanings
+                                for different participants.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <br>
+        <h3>Claim flag:</h3>
+        <br>
+        <form method="POST" action="./">
+            <div class="mb-3">
+                <label for="flagInput" class="form-label">Flag:</label>
+                <input type="text" class="form-control" id="flagInput" name="flagInput">
+            </div>
+            <div class="mb-3">
+                <label for="flagTypeSelect" class="form-label">Flag type:</label>
+                <select class="form-select" id="flagTypeSelect" name="flagTypeSelect">
+                    <option value="exam">Exam</option>
+                    <option value="suasploitable">SUASploitable</option>
+                    <option value="bash">Bash</option>
+                </select>
+            </div>
+            <input type="hidden" id="token" name="token" value="{{.Token}}" />
+            <button type="submit" class="btn btn-primary mb-3">Submit flag</button>
+        </form>
+    </div>
+</body>
+
+<script>
+    // Get theme switch button
+    const themeButton = document.getElementById("theme-switch");
+
+    // Enable dark mode function
+    function enableDarkMode() {
+        document.documentElement.setAttribute("data-bs-theme", "dark");
+        window.localStorage.setItem("theme", "dark");
+        themeButton.classList.add("btn-light");
+        themeButton.classList.remove("btn-primary");
+        themeButton.innerHTML =
+            `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-sun-fill" viewBox="0 0 16 16">
+                <path d="M8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M8 0a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0v-2A.5.5 0 0 1 8 0m0 13a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0v-2A.5.5 0 0 1 8 13m8-5a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1h2a.5.5 0 0 1 .5.5M3 8a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1h2A.5.5 0 0 1 3 8m10.657-5.657a.5.5 0 0 1 0 .707l-1.414 1.415a.5.5 0 1 1-.707-.708l1.414-1.414a.5.5 0 0 1 .707 0m-9.193 9.193a.5.5 0 0 1 0 .707L3.05 13.657a.5.5 0 0 1-.707-.707l1.414-1.414a.5.5 0 0 1 .707 0m9.193 2.121a.5.5 0 0 1-.707 0l-1.414-1.414a.5.5 0 0 1 .707-.707l1.414 1.414a.5.5 0 0 1 0 .707M4.464 4.465a.5.5 0 0 1-.707 0L2.343 3.05a.5.5 0 1 1 .707-.707l1.414 1.414a.5.5 0 0 1 0 .708"/>
+            </svg>`;
+    }
+
+    // Enable light mode function
+    function enableLightMode() {
+        document.documentElement.setAttribute("data-bs-theme", "light");
+        window.localStorage.setItem("theme", "light");
+        themeButton.classList.add("btn-primary");
+        themeButton.classList.remove("btn-light");
+        themeButton.innerHTML =
+            `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-moon-stars-fill" viewBox="0 0 16 16">
+                <path d="M6 .278a.77.77 0 0 1 .08.858 7.2 7.2 0 0 0-.878 3.46c0 4.021 3.278 7.277 7.318 7.277q.792-.001 1.533-.16a.79.79 0 0 1 .81.316.73.73 0 0 1-.031.893A8.35 8.35 0 0 1 8.344 16C3.734 16 0 12.286 0 7.71 0 4.266 2.114 1.312 5.124.06A.75.75 0 0 1 6 .278"/>
+                <path d="M10.794 3.148a.217.217 0 0 1 .412 0l.387 1.162c.173.518.579.924 1.097 1.097l1.162.387a.217.217 0 0 1 0 .412l-1.162.387a1.73 1.73 0 0 0-1.097 1.097l-.387 1.162a.217.217 0 0 1-.412 0l-.387-1.162A1.73 1.73 0 0 0 9.31 6.593l-1.162-.387a.217.217 0 0 1 0-.412l1.162-.387a1.73 1.73 0 0 0 1.097-1.097zM13.863.099a.145.145 0 0 1 .274 0l.258.774c.115.346.386.617.732.732l.774.258a.145.145 0 0 1 0 .274l-.774.258a1.16 1.16 0 0 0-.732.732l-.258.774a.145.145 0 0 1-.274 0l-.258-.774a1.16 1.16 0 0 0-.732-.732l-.774-.258a.145.145 0 0 1 0-.274l.774-.258c.346-.115.617-.386.732-.732z"/>
+            </svg>`;
+    }
+
+    // Change theme button
+    themeButton.addEventListener("click", () => {
+        if (document.documentElement.getAttribute("data-bs-theme") == "light") {
+            enableDarkMode();
+        } else {
+            enableLightMode();
+        }
+    });
+
+    // Get currently stored theme
+    function applyCurrentMode(currentTheme) {
+        let theme = localStorage.getItem("theme");
+
+        // No or invalid theme stored
+        if ((theme == null) || ((theme != "light") && (theme != "dark"))) {
+            theme = "dark"
+            window.localStorage.setItem("theme", theme)
+        }
+
+        // No theme change
+        if (currentTheme && (theme == currentTheme)) {
+            return theme;
+        }
+
+        // Set theme
+        if (theme == "dark") {
+            enableDarkMode();
+        } else {
+            enableLightMode();
+        }
+
+        return theme;
+    }
+
+    var currentTheme = applyCurrentMode();
+    setInterval(() => {
+        currentTheme = applyCurrentMode(currentTheme);
+    }, 250);
+</script>
+{{end}}
