@@ -60,3 +60,10 @@ echo "step 3: installing packre"
 install -m 0755 "$OFF/bin/packer" /usr/local/bin/packer
 packer version
 
+echo "step 4: starting libvirt"
+if [ -d /run/systemd/system ]; then
+    systemctl enable --now libvirtd.service
+    systemctl is-active libvirtd.service
+else
+    echo "WARNING: systemd is not running; start libvirtd yourself with 'libvirtd -d'"
+fi
