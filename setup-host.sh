@@ -67,3 +67,10 @@ if [ -d /run/systemd/system ]; then
 else
     echo "WARNING: systemd is not running; start libvirtd yourself with 'libvirtd -d'"
 fi
+
+echo "step 5: adding user to kvm grroups"
+usermod -aG libvirt,kvm "$LAB_USER"
+id "$LAB_USER"
+
+echo
+echo "done.log out, log in, then run: bash build-all.sh"
