@@ -26,6 +26,7 @@ fi
 HOST_PKGS="qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients
            dnsmasq-base python3 kmod procps iproute2 rsync sudo
            openssh-client virt-viewer"
+
 echo "step 1: installing vm tools from offile folder"
 
 TMP=$(mktemp -d)
@@ -54,3 +55,8 @@ if [ "$(stat -c %G:%a /dev/kvm)" != "kvm:660" ]; then
     echo 'KERNEL=="kvm", GROUP="kvm", MODE="0660"' > /etc/udev/rules.d/65-suaseclab-kvm.rules
 fi
 ls -l /dev/kvm
+
+echo "step 3: installing packre"
+install -m 0755 "$OFF/bin/packer" /usr/local/bin/packer
+packer version
+
