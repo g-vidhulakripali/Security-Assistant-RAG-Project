@@ -27,3 +27,5 @@ for v in KALI_USER KALI_PASSWORD TARGET_USER TARGET_PASSWORD; do
         || { echo "error: set $v in lab.env(still empty or change-me)"; exit 1; }
 done
 
+echo "step 1: making the  netwprk"
+bash network/setup-network.sh
