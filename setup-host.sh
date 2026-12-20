@@ -38,3 +38,19 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get "${APT[@]}" update
 apt-get "${APT[@]}" install -y --no-install-recommends $HOST_PKGS
 
+echo "step 2: turning on kvm"
+if grep -qw vmx /proc/cpuinfo; then KVM_MOD=kvm_intel
+elif grep -qw svm /proc/cpuinfo; then KVM_MOD=kvm_amd
+else echo "error: virtualization is off,turn it on in BIOS first"; exit 1
+fi
+modprobe "$KVM_MOD"
+echo "$KVM_MOD" > /etc/modules-load.d/suaseclab-kvm.conf  
+[ -e /dev/kvm ] || { echo "error: /dev/kvm still missing after modprobe $KVM_MOD"; exit 1; }
+
+udevadm trigger --action=add --sysname-match=kvm 2>/dev/null || true
+udevadm settle 2>/dev/null || true
+if [ "$(stat -c %G:%a /dev/kvm)" != "kvm:660" ]; then
+    chgrp kvm /dev/kvm && chmod 0660 /dev/kvm
+    echo 'KERNEL=="kvm", GROUP="kvm", MODE="0660"' > /etc/udev/rules.d/65-suaseclab-kvm.rules
+fi
+ls -l /dev/kvm
