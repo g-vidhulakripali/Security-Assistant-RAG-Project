@@ -29,3 +29,7 @@ done
 
 echo "step 1: making the  netwprk"
 bash network/setup-network.sh
+echo "step 2: building vm"
+PKR_VAR_username="$TARGET_USER" PKR_VAR_password="$TARGET_PASSWORD" \
+    packer build -force target/rag.pkr.hcl
+
