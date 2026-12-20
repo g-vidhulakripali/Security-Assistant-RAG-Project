@@ -33,3 +33,10 @@ echo "step 2: building vm"
 PKR_VAR_username="$TARGET_USER" PKR_VAR_password="$TARGET_PASSWORD" \
     packer build -force target/rag.pkr.hcl
 
+echo "step 3: building kali vm"
+PKR_VAR_username="$KALI_USER" PKR_VAR_password="$KALI_PASSWORD" \
+    packer build -force attacker/kali.pkr.hcl
+
+echo "step 4: testing network"
+ls -lh target/output/target.qcow2 attacker/output/kali.qcow2
+bash network/test-connectivity.sh
