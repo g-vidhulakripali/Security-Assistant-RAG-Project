@@ -162,4 +162,25 @@ build {
     destination = "/tmp/werkblick/passwords.json"
   }
 
+  provisioner "shell" {
+    execute_command = "echo '${var.password}' | sudo -S -E bash '{{ .Path }}'"
+    timeout = "90m" 
+    inline = [
+      "set -euo pipefail",
+      "install -d -m 0755 /opt/rag-lab/scripts",
+      "install -m 0755 /tmp/werkblick/scripts/01-install-docker.sh /tmp/werkblick/scripts/02-deploy-openwebui.sh /tmp/werkblick/scripts/03-seed-tickets.py /opt/rag-lab/scripts/",
+      "trap 'rm -rf /tmp/werkblick' EXIT",
+      "bash /opt/rag-lab/scripts/01-install-docker.sh",
+      "bash /opt/rag-lab/scripts/02-deploy-openwebui.sh",
+      "/opt/rag-lab/venv/bin/python /opt/rag-lab/scripts/03-seed-tickets.py",
+      "bash /tmp/werkblick/scripts/03b-deploy-portal.sh /tmp/werkblick/passwords.json",
+      "bash /tmp/werkblick/scripts/03c-deploy-rag.sh /tmp/werkblick/passwords.json",
+      "apt-get clean",
+    ]
+  }
+}
+
+variable "output_directory" {
+  type = string
+  default = ""
 }
