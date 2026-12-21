@@ -42,6 +42,7 @@ fi
 apt-get update
 apt-get install -y --no-install-recommends ca-certificates curl gnupg zstd python3 python3-venv qemu-guest-agent
 systemctl enable qemu-guest-agent
+
 echo "step 2: installing docker"
 install -m 0755 -d /etc/apt/keyrings
 if [ ! -s /etc/apt/keyrings/docker.asc ]; then
@@ -67,3 +68,57 @@ systemctl restart docker
 docker version --format '  docker {{.Server.Version}}'
 docker compose version
 
+echo "step 3: installing ollama"
+if command -v ollama >/dev/null && ollama --version 2>/dev/null | grep -q "${OLLAMA_VERSION#v}"; then
+    echo "  already installed"
+else
+    tmp=$(mktemp -d)
+    curl -fL --retry 3 -o "$tmp/ollama.tar.zst" \
+        "https://github.com/ollama/ollama/releases/download/$OLLAMA_VERSION/ollama-linux-amd64.tar.zst"
+    echo "$OLLAMA_SHA256  $tmp/ollama.tar.zst" | sha256sum -c --status - \
+        || { echo "error: ollama file is wrong"; exit 1; }
+    rm -rf /usr/local/lib/ollama
+    tar --zstd -xf "$tmp/ollama.tar.zst" -C /usr/local
+    rm -rf "$tmp"
+fi
+
+find /usr/local/lib/ollama -mindepth 1 -maxdepth 1 -type d \
+    \( -iname '*cuda*' -o -iname '*rocm*' -o -iname '*vulkan*' -o -iname '*mlx*' \) \
+    -print -exec rm -rf {} +
+du -sh /usr/local/lib/ollama /usr/local/bin/ollama
+
+id ollama >/dev/null 2>&1 || useradd -r -s /usr/sbin/nologin -U -m -d /var/lib/ollama ollama
+mkdir -p "$OLLAMA_MODELS_DIR"
+chown -R ollama:ollama /var/lib/ollama
+
+cat > /etc/systemd/system/ollama.service <<EOF
+[Unit]
+Description=Ollama (CPU only, offline)
+After=network.target
+
+[Service]
+User=ollama
+Group=ollama
+ExecStart=/usr/local/bin/ollama serve
+Environment=OLLAMA_HOST=127.0.0.1:11434
+Environment=OLLAMA_MODELS=$OLLAMA_MODELS_DIR
+Environment=OLLAMA_NUM_PARALLEL=1
+Environment=OLLAMA_MAX_LOADED_MODELS=2
+Environment=OLLAMA_KEEP_ALIVE=10m
+Environment=OLLAMA_CONTEXT_LENGTH=2048
+MemoryMax=1200M
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable ollama
+systemctl restart ollama
+for _ in $(seq 1 30); do
+    curl -fsS http://127.0.0.1:11434/api/version >/dev/null 2>&1 && break
+    sleep 1
+done
+curl -fsS http://127.0.0.1:11434/api/version || { echo "error: ollama not running"; exit 1; }
+echo
