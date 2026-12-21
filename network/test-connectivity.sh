@@ -113,37 +113,13 @@ make_overlay kali-run.qcow2   kali-base.qcow2   "$KALI_IMG"
 start_vm() {        
     local xml
     xml=$(mktemp)
-    cat > "$xml" <<EOF
-<domain type="kvm">
-  <name>$1</name>
-  <vcpu>$2</vcpu>
-  <memory unit="MiB">$3</memory>
-  <os><type arch="x86_64">hvm</type></os>
-  <features><acpi/><apic/></features>
-  <cpu mode="host-passthrough"/>
-  <devices>
-    <disk type="volume" device="disk">
-      <driver name="qemu" type="qcow2"/>
-      <source pool="$POOL" volume="$4"/>
-      <target dev="vda" bus="virtio"/>
-    </disk>
-    <interface type="network">
-      <source network="$NET"/>
-      <mac address="$5"/>
-      <model type="virtio"/>
-    </interface>
-    <channel type="unix">
-      <target type="virtio" name="org.qemu.guest_agent.0"/>
-    </channel>
-    <serial type="pty"/>
-    <console type="pty"/>
-    <!-- A VGA device is required: without any video device the guests hang
-         at 100% CPU during early boot. VNC is local-only, for watching. -->
-    <video><model type="vga"/></video>
-    <graphics type="vnc" listen="127.0.0.1"/>
-  </devices>
-</domain>
-EOF
+    python3 - "$ROOT/network/guest.xml" "$1" "$2" "$3" "$4" "$5" "$POOL" "$NET" > "$xml" <<'PY'
+import sys, uuid
+_, path, name, cpus, memory, volume, mac, pool, net = sys.argv
+with open(path) as template:
+    print(template.read().format(name=name, uuid=uuid.uuid4(), cpus=cpus, memory=memory,
+                                 volume=volume, mac=mac, pool=pool, net=net))
+PY
     $VIRSH create "$xml" >/dev/null
     rm -f "$xml"
 }
@@ -200,7 +176,7 @@ log "target IP = $TARGET_IP"
 
 log "step 2: starting Kali on $NET"
 T0=$(date +%s)
-start_vm "$DOM_K" 2 4096 kali-run.qcow2 "$MAC_K"
+start_vm "$DOM_K" 1 4096 kali-run.qcow2 "$MAC_K"
 log "waiting for Kali DHCP lease (up to ${TIMEOUT}s)..."
 KALI_IP=$(wait_ip "$MAC_K" "$T0") || fail "Kali got no DHCP IP (network broken)"
 log "kali IP   = $KALI_IP"
