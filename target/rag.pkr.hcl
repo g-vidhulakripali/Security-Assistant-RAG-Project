@@ -38,16 +38,17 @@ source "qemu" "target" {
   iso_url = "${path.root}/offline/iso/${var.iso_file}"
   iso_checksum = var.iso_checksum
 
-  output_directory = "${path.root}/output"
+  output_directory = var.output_directory != "" ? var.output_directory : "${path.root}/output"
   vm_name = "target.qcow2"
   format = "qcow2"
   disk_size = "20G"
   disk_interface = "virtio"
   net_device = "virtio-net"
-
   accelerator = "kvm"
-  cpus = 1    
-  memory = 4096
+
+  qemuargs = [["-cpu", "host"]]
+  cpus = 1 
+  memory = 4096 
   headless = true
 
 # packer puts the user and password inot preseed.cfg
