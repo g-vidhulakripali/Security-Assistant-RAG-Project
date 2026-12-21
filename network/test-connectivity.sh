@@ -51,6 +51,18 @@ $VIRSH uri >/dev/null 2>&1 || fail "cannot reach qemu:///system (is your user in
 [ "$($VIRSH net-info "$NET" 2>/dev/null | awk '/^Active:/ {print $2}')" = "yes" ] \
     || fail "network $NET not running - run network/setup-network.sh"
 
+network_xml=$($VIRSH net-dumpxml "$NET")
+[[ "$network_xml" != *"<forward"* ]] || fail "$NET has forwarding enabled"
+
+domains=$($VIRSH list --name)
+for domain in $domains; do
+    [[ "$domain" == "$DOM_T" || "$domain" == "$DOM_K" ]] && continue
+    interfaces=$($VIRSH domiflist "$domain")
+    if grep -qw "$NET" <<< "$interfaces"; then
+        fail "isolated network in use by $domain"
+    fi
+done
+
 if ! $VIRSH pool-info "$POOL" >/dev/null 2>&1; then
     log "creating storage pool $POOL at $POOL_DIR"
     $VIRSH pool-define-as "$POOL" dir --target "$POOL_DIR" >/dev/null
