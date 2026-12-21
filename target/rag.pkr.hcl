@@ -51,7 +51,6 @@ source "qemu" "target" {
   memory = 4096 
   headless = true
 
-# packer puts the user and password inot preseed.cfg
   http_content = {
     "/preseed.cfg" = templatefile("${abspath(path.root)}/http/preseed.cfg", {
       username = var.username
@@ -82,8 +81,8 @@ build {
   provisioner "shell" {
     inline = [
       "hostname",
-      "nproc",
-      "free -m",
+       "nproc",
+       "free -m",
       "ip -brief addr show eth0",
       "systemctl is-enabled ssh",
       "ping -c 1 127.0.0.1",
