@@ -21,3 +21,24 @@ PY_REQS=("chromadb-client==1.5.2")
 [ "$(id -u)" = 0 ] || { echo "error: run with sudo"; exit 1; }
 mkdir -p "$OFFLINE/wheels" "$OFFLINE/images"
 export DEBIAN_FRONTEND=noninteractive
+
+echo "step 1:base packages"
+sed -i 's/^deb cdrom:/# deb cdrom:/' /etc/apt/sources.list 2>/dev/null || true
+if ! grep -rqs 'deb.debian.org' /etc/apt/sources.list /etc/apt/sources.list.d/; then
+    cat > /etc/apt/sources.list.d/debian.sources <<'EOF'
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: trixie trixie-updates
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.debian.org/debian-security
+Suites: trixie-security
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+fi
+apt-get update
+apt-get install -y --no-install-recommends ca-certificates curl gnupg zstd python3 python3-venv qemu-guest-agent
+systemctl enable qemu-guest-agent
