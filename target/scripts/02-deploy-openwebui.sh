@@ -38,3 +38,45 @@ for m in "${MODELS[@]}"; do
     echo "  $m present"
 done
 
+echo "step 3: making compose file"
+mkdir -p "$COMPOSE_DIR" "$LAB_DIR/bridge"
+install -d -m 0700 /etc/werkblick
+admin=/etc/werkblick/admin.env
+if [[ ! -e "$admin" ]]; then
+    (umask 077
+     echo WEBUI_ADMIN_EMAIL=admin@werkblick.example > "$admin"
+     python3 -c 'import secrets; print("WEBUI_ADMIN_PASSWORD=" + secrets.token_hex(32))' >> "$admin")
+fi
+chmod 0600 "$admin"
+cat > "$COMPOSE_DIR/docker-compose.yml" <<'EOF'
+
+name: rag-lab
+
+services:
+  chroma:
+    image: chromadb/chroma:1.5.2
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      ANONYMIZED_TELEMETRY: "False"
+    volumes:
+      - chroma-data:/data
+    mem_limit: 512m
+    cpus: 0.5
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:0.8.12-slim
+    pull_policy: never
+    restart: unless-stopped
+    depends_on: [chroma]
+
+    network_mode: host
+    env_file: [/etc/werkblick/admin.env]
+    environment:
+      PORT: "8080"
+      WEBUI_AUTH: "true"
+      ENABLE_SIGNUP: "false"
+      UVICORN_WORKERS: "1"
+
