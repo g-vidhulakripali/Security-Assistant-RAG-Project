@@ -7,5 +7,15 @@
   <features><acpi/><apic/></features>
   <cpu mode="host-passthrough"/>
   <devices>
+    <disk type="volume" device="disk">
+      <driver name="qemu" type="qcow2"/>
+      <source pool="{pool}" volume="{volume}"/>
+      <target dev="vda" bus="virtio"/>
+    </disk>
+    <interface type="network">
+      <source network="{net}"/>
+      <mac address="{mac}"/>
+      <model type="virtio"/>
+    </interface>
   </devices>
 </domain>
