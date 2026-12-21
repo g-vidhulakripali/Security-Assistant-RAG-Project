@@ -132,4 +132,34 @@ build {
     destination = "/tmp/werkblick/portal/app.py"
   }
 
+  provisioner "file" {
+    source = "${path.root}/portal/requirements.txt"
+    destination = "/tmp/werkblick/portal/requirements.txt"
+  }
+
+  provisioner "file" {
+    source = "${path.root}/portal/werkblick-portal.service"
+    destination = "/tmp/werkblick/portal/werkblick-portal.service"
+  }
+
+  provisioner "file" {
+    source = "${path.root}/portal/static/"
+    destination = "/tmp/werkblick/portal/static"
+  }
+
+  provisioner "file" {
+    source = "${path.root}/portal/templates/"
+    destination = "/tmp/werkblick/portal/templates"
+  }
+
+  provisioner "file" {
+    source = "${path.root}/offline/portal/"
+    destination = "/tmp/werkblick/offline/portal"
+  }
+
+  provisioner "file" {
+    content = var.portal_passwords
+    destination = "/tmp/werkblick/passwords.json"
+  }
+
 }
