@@ -80,3 +80,48 @@ services:
       ENABLE_SIGNUP: "false"
       UVICORN_WORKERS: "1"
 
+      OFFLINE_MODE: "true"
+      HF_HUB_OFFLINE: "1"
+      ENABLE_VERSION_UPDATE_CHECK: "false"
+      ANONYMIZED_TELEMETRY: "false"
+      DO_NOT_TRACK: "true"
+      SCARF_NO_ANALYTICS: "true"
+      RAG_EMBEDDING_MODEL_AUTO_UPDATE: "false"
+      RAG_RERANKING_MODEL_AUTO_UPDATE: "false"
+      WHISPER_MODEL_AUTO_UPDATE: "false"
+    
+      ENABLE_OLLAMA_API: "true"
+      OLLAMA_BASE_URL: "http://127.0.0.1:11434"
+      ENABLE_OPENAI_API: "false"
+      ENABLE_DIRECT_CONNECTIONS: "false"
+      ENABLE_WEB_SEARCH: "false"
+      ENABLE_IMAGE_GENERATION: "false"
+      ENABLE_COMMUNITY_SHARING: "false"
+      ENABLE_EVALUATION_ARENA_MODELS: "false"
+      DEFAULT_MODELS: "werkblick_support"
+      TASK_MODEL: "qwen2.5:0.5b"
+    
+      ENABLE_TITLE_GENERATION: "false"
+      ENABLE_TAGS_GENERATION: "false"
+      ENABLE_FOLLOW_UP_GENERATION: "false"
+      ENABLE_AUTOCOMPLETE_GENERATION: "false"
+    
+      VECTOR_DB: "chroma"   
+      CHROMA_HTTP_HOST: "127.0.0.1"
+      CHROMA_HTTP_PORT: "8000"
+      RAG_EMBEDDING_ENGINE: "ollama"
+      RAG_EMBEDDING_MODEL: "all-minilm:22m"
+      RAG_OLLAMA_BASE_URL: "http://127.0.0.1:11434"
+      RAG_RERANKING_MODEL: ""
+    volumes:
+      - /opt/rag-lab/bridge:/run/werkblick:ro
+      - open-webui-data:/app/backend/data  
+    mem_limit: 1536m
+    cpus: 1.0
+
+volumes:
+  chroma-data:
+  open-webui-data:
+EOF
+echo "  wrote $COMPOSE_DIR/docker-compose.yml"
+
