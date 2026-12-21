@@ -8,11 +8,11 @@ NET="suaseclab-isolated"
 SUBNET_PREFIX="10.10.10."
 POOL="suaseclab"
 POOL_DIR="/var/lib/libvirt/images/suaseclab"
-TIMEOUT=300   
-LEASE_SECONDS=3600   
+TIMEOUT="${TIMEOUT:-600}" 
+LEASE_SECONDS=3600  
 
-TARGET_IMG="$ROOT/target/output/target.qcow2"
-KALI_IMG="$ROOT/attacker/output/kali.qcow2"
+TARGET_IMG="${TARGET_IMG:-$ROOT/target/output/target.qcow2}"
+KALI_IMG="${KALI_IMG:-$ROOT/virtual-machines/build-kali/kali_base.qcow2}"
 DOM_T="suas-test-target"
 DOM_K="suas-test-kali"
 
