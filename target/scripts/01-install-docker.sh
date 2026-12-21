@@ -181,3 +181,25 @@ echo "step 6:Python packages"
 "$VENV/bin/pip" install --no-index --find-links "$OFFLINE/wheels" "${PY_REQS[@]}"
 "$VENV/bin/python" -c 'import chromadb; print("  chromadb client", chromadb.__version__)'
 
+echo "step 7: saving list of downloads"
+{
+    echo "# Offline bundle manifest - generated $(date -u +%FT%TZ)"
+    echo "## ollama"
+    ollama --version
+    echo "## models (name, id, size)"
+    ollama list
+    echo "## images (ref, id, repo digest)"
+    for img in "${IMAGES[@]}"; do
+        docker image inspect --format "$img {{.Id}} {{index .RepoDigests 0}}" "$img"
+    done
+    echo "## image tars"
+    ls -l "$OFFLINE"/images/*.tar.zst 2>/dev/null || echo "(none, SAVE_IMAGE_TARS=0)"
+    echo "## wheels (sha256)"
+    ( cd "$OFFLINE/wheels" && sha256sum ./*.whl )
+} > "$OFFLINE/MANIFEST.txt"
+echo "  wrote $OFFLINE/MANIFEST.txt"
+
+echo
+docker system df
+du -sh "$OLLAMA_MODELS_DIR" "$OFFLINE" "$VENV"
+echo "Build done, next run 02-deploy-openwebui.sh"
