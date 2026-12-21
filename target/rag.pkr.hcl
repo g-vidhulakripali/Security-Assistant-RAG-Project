@@ -111,4 +111,25 @@ build {
     source = "${path.root}/scripts/03-seed-tickets.py"
     destination = "/tmp/werkblick/scripts/03-seed-tickets.py"
   }
+
+  provisioner "file" {
+    source = "${path.root}/scripts/03a-setup-customers.py"
+    destination = "/tmp/werkblick/scripts/03a-setup-customers.py"
+  }
+
+  provisioner "file" {
+    source = "${path.root}/scripts/03b-deploy-portal.sh"
+    destination = "/tmp/werkblick/scripts/03b-deploy-portal.sh"
+  }
+
+  provisioner "file" {
+    source = "${path.root}/scripts/03c-deploy-rag.sh"
+    destination = "/tmp/werkblick/scripts/03c-deploy-rag.sh"
+  }
+
+  provisioner "file" {
+    source = "${path.root}/portal/app.py"
+    destination = "/tmp/werkblick/portal/app.py"
+  }
+
 }
