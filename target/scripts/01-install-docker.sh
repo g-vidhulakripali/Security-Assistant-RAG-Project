@@ -42,3 +42,28 @@ fi
 apt-get update
 apt-get install -y --no-install-recommends ca-certificates curl gnupg zstd python3 python3-venv qemu-guest-agent
 systemctl enable qemu-guest-agent
+echo "step 2: installing docker"
+install -m 0755 -d /etc/apt/keyrings
+if [ ! -s /etc/apt/keyrings/docker.asc ]; then
+    curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+    chmod a+r /etc/apt/keyrings/docker.asc
+fi
+cat > /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/debian
+Suites: $(. /etc/os-release && echo "$VERSION_CODENAME")
+Components: stable
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+apt-get update
+apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+
+if [ ! -f /etc/docker/daemon.json ]; then
+    echo '{ "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "2" } }' \
+        > /etc/docker/daemon.json
+fi
+systemctl enable --now docker
+systemctl restart docker
+docker version --format '  docker {{.Server.Version}}'
+docker compose version
+
