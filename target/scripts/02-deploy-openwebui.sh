@@ -125,3 +125,6 @@ volumes:
 EOF
 echo "  wrote $COMPOSE_DIR/docker-compose.yml"
 
+echo "step 4: starting containers"
+docker compose -f "$COMPOSE_DIR/docker-compose.yml" up -d --pull never
+
