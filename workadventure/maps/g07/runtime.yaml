@@ -1,0 +1,62 @@
+networks:
+  default:
+    name: g07local_offline
+    internal: true
+  loopback:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+
+services:
+  reverse-proxy:
+    networks:
+      default: {}
+      loopback: {}
+    ports: !override
+      - "127.0.0.1:80:80"
+    command:
+      - --global.checknewversion=false
+      - --global.sendanonymoususage=false
+      - --providers.docker
+      - --providers.docker.network=g07local_offline
+      - --providers.docker.exposedbydefault=false
+      - --entryPoints.web.address=:80
+  messages:
+    profiles: [build]
+  play:
+    ports: !reset []
+    command: npm exec --offline -- concurrently --kill-others --names front,pusher "npm run dev-front" "npm run start"
+    environment:
+      STARTUP_COMMAND_1: ""
+      STARTUP_COMMAND_2: ""
+      STARTUP_COMMAND_3: ""
+      npm_config_offline: "true"
+      START_ROOM_URL: /_/global/maps.workadventure.localhost/g07/map.tmj
+      STUN_SERVER: ""
+      TURN_SERVER: ""
+      JITSI_URL: ""
+      GOOGLE_DRIVE_ENABLED: "false"
+      BYPASS_PWA: "true"
+  maps:
+    environment:
+      STARTUP_COMMAND_1: ""
+    volumes:
+      - ${G07_ROOM:?Run local.sh}:/var/www/html/g07:ro
+  back:
+    ports: !reset []
+    environment:
+      STARTUP_COMMAND_1: ""
+      STARTUP_COMMAND_2: ""
+      npm_config_offline: "true"
+      JITSI_URL: ""
+      BBB_URL: ""
+  map-storage:
+    ports: !reset []
+    environment:
+      STARTUP_COMMAND_1: ""
+      STARTUP_COMMAND_2: ""
+      npm_config_offline: "true"
+  uploader:
+    ports: !reset []
+    environment:
+      STARTUP_COMMAND_1: ""
+      npm_config_offline: "true"
