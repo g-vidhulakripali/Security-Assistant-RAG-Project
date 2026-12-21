@@ -17,5 +17,12 @@
       <mac address="{mac}"/>
       <model type="virtio"/>
     </interface>
+    <channel type="unix">
+      <target type="virtio" name="org.qemu.guest_agent.0"/>
+    </channel>
+    <serial type="pty"/>
+    <console type="pty"/>
+    <video><model type="vga"/></video>
+    <graphics type="vnc" listen="127.0.0.1"/>
   </devices>
 </domain>
