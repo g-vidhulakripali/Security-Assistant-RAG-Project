@@ -152,3 +152,25 @@ ollama run qwen2.5:0.5b "Reply with the single word OK." </dev/null
 curl -fsS http://127.0.0.1:11434/api/embed \
     -d '{"model":"all-minilm:22m","input":"smoke test"}' \
     | python3 -c 'import sys,json; print("  embedding dims:", len(json.load(sys.stdin)["embeddings"][0]))'
+
+echo "step 5 :container images"
+for img in "${IMAGES[@]}"; do
+    echo "  pulling $img"
+    docker pull "$img"
+done
+if [ "$SAVE_IMAGE_TARS" = 1 ]; then
+    for img in "${IMAGES[@]}"; do
+        f="$OFFLINE/images/$(echo "$img" | tr '/:' '__').tar.zst"
+        id=$(docker image inspect --format '{{.Id}}' "$img")
+        if [ -f "$f" ] && [ "$(cat "$f.id" 2>/dev/null)" = "$id" ]; then
+            echo "  $f up to date"; continue
+        fi
+        echo "  saving $img -> $f"
+        docker save "$img" | zstd -q -T0 -o "$f.part" -f
+        mv "$f.part" "$f"
+        echo "$id" > "$f.id"
+    done
+else
+    echo "images not saved as files"
+fi
+
