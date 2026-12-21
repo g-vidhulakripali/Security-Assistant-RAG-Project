@@ -22,6 +22,26 @@ MAC_K="52:54:00:5a:00:20"
 log()  { echo "[test] $*"; }
 fail() { echo; echo "RESULT: FAIL - $*"; exit 1; }
 
+teardown() {
+    local domain volume
+    for domain in "$DOM_K" "$DOM_T"; do
+        if $VIRSH dominfo "$domain" >/dev/null 2>&1; then
+            $VIRSH destroy "$domain" >/dev/null
+        fi
+    done
+    for volume in kali-run.qcow2 target-run.qcow2; do
+        if $VIRSH vol-info --pool "$POOL" "$volume" >/dev/null 2>&1; then
+            $VIRSH vol-delete --pool "$POOL" "$volume" >/dev/null
+        fi
+    done
+}
+if [[ ${1:-} == stop ]]; then
+    log "stopping test VMs and removing temporary overlays"
+    $VIRSH uri >/dev/null
+    teardown
+    exit 0
+fi
+
 for cmd in virsh qemu-img python3; do
     command -v "$cmd" >/dev/null || fail "'$cmd' not found"
 done
@@ -37,20 +57,12 @@ if ! $VIRSH pool-info "$POOL" >/dev/null 2>&1; then
     $VIRSH pool-build "$POOL" >/dev/null
     $VIRSH pool-autostart "$POOL" >/dev/null
 fi
-
 [ "$($VIRSH pool-info "$POOL" | awk '/^State:/ {print $2}')" = "running" ] || $VIRSH pool-start "$POOL" >/dev/null
 
-teardown() {
-    $VIRSH destroy "$DOM_T" >/dev/null 2>&1 || true
-    $VIRSH destroy "$DOM_K" >/dev/null 2>&1 || true
-    $VIRSH vol-delete --pool "$POOL" target-run.qcow2 >/dev/null 2>&1 || true
-    $VIRSH vol-delete --pool "$POOL" kali-run.qcow2   >/dev/null 2>&1 || true
-}
 on_exit() {
     local rc=$?    
-    if [ "${KEEP:-0}" = "1" ]; then
-        log "KEEP=1: VMs left running. Console: virsh -c qemu:///system console $DOM_K"
-        log "Stop them with: virsh -c qemu:///system destroy $DOM_K; virsh -c qemu:///system destroy $DOM_T"
+    if [[ "${KEEP:-0}" == 1 && "$rc" == 0 ]]; then
+        log "Both VMs are up on $NET"
     else
         log "tearing down test VMs"
         teardown
