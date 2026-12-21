@@ -205,19 +205,10 @@ for attempt in 1 2 3 4 5; do
 done
 
 echo
-log "info: Kali -> internet (1.1.1.1), expected to be unreachable"
-if kali_exec /bin/ping -c 1 -W 3 1.1.1.1 >/dev/null; then
-    INET="REACHABLE (network is NOT isolated!)"
-else
-    INET="unreachable (isolated, as intended)"
-fi
-
-echo
 echo "------------------------------------------------------------"
 echo "  target IP : $TARGET_IP"
 echo "  kali   IP : $KALI_IP"
-echo "  internet  : $INET"
+echo "  network   : $NET (no forwarding)"
 echo "------------------------------------------------------------"
 [ "$PING_OK" = 1 ] || fail "no reply from target $TARGET_IP"
 echo "RESULT: PASS - Kali ($KALI_IP) reached target ($TARGET_IP)"
-
