@@ -174,3 +174,10 @@ else
     echo "images not saved as files"
 fi
 
+echo "step 6:Python packages"
+[ -x "$VENV/bin/python" ] || python3 -m venv "$VENV"
+"$VENV/bin/pip" download --only-binary=:all: --dest "$OFFLINE/wheels" "${PY_REQS[@]}"
+
+"$VENV/bin/pip" install --no-index --find-links "$OFFLINE/wheels" "${PY_REQS[@]}"
+"$VENV/bin/python" -c 'import chromadb; print("  chromadb client", chromadb.__version__)'
+
