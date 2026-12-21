@@ -221,3 +221,6 @@ echo "------------------------------------------------------------"
 [ "$PING_OK" = 1 ] || fail "no reply from target $TARGET_IP"
 echo "RESULT: PASS - Kali ($KALI_IP) reached target ($TARGET_IP)"
 
+if [[ "${G07_DESKTOP:-0}" == 1 ]]; then
+    python3 "$ROOT/workadventure/maps/g07/viewer.py"
+fi

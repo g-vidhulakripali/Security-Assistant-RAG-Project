@@ -4,7 +4,7 @@ set -euo pipefail
 
 NET_NAME="suaseclab-isolated"
 NET_XML="$(cd "$(dirname "$0")" && pwd)/net-isolated.xml"
-VIRSH="virsh -c qemu:///system" #without sudo command runs with normal user permissions if user has already required libvert permissions it works without admin permissions else access amy be denied or may ask for authentication
+VIRSH="virsh -c qemu:///system" 
 
 exists() { $VIRSH net-info "$NET_NAME" >/dev/null 2>&1; }
 active() { [ "$($VIRSH net-info "$NET_NAME" | awk '/^Active:/ {print $2}')" = "yes" ]; }
