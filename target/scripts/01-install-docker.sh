@@ -122,3 +122,33 @@ for _ in $(seq 1 30); do
 done
 curl -fsS http://127.0.0.1:11434/api/version || { echo "error: ollama not running"; exit 1; }
 echo
+
+echo "step 4: downloading models"
+for m in "${MODELS[@]}"; do
+    echo "  pulling $m"
+    ollama pull "$m"
+done
+
+for m in "${MODELS[@]}"; do
+    name=${m%%:*} tag=${m#*:}
+    manifest="$OLLAMA_MODELS_DIR/manifests/registry.ollama.ai/library/$name/$tag"
+    [ -f "$manifest" ] || { echo "error:model $m not found"; exit 1; }
+    python3 - "$manifest" "$OLLAMA_MODELS_DIR/blobs" "$m" <<'PY'
+import json, os, sys
+manifest, blobs, model = sys.argv[1:]
+d = json.load(open(manifest))
+total = 0
+for layer in [d["config"]] + d["layers"]:
+    path = os.path.join(blobs, layer["digest"].replace(":", "-"))
+    if not os.path.isfile(path):
+        sys.exit(f"ERROR: {model}: missing blob {path}")
+    total += os.path.getsize(path)
+print(f"  {model}: all blobs on disk, {total / 1e6:.0f} MB")
+PY
+done
+ollama list
+echo "testing models"
+ollama run qwen2.5:0.5b "Reply with the single word OK." </dev/null
+curl -fsS http://127.0.0.1:11434/api/embed \
+    -d '{"model":"all-minilm:22m","input":"smoke test"}' \
+    | python3 -c 'import sys,json; print("  embedding dims:", len(json.load(sys.stdin)["embeddings"][0]))'
