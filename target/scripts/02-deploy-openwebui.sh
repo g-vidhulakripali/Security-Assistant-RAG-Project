@@ -15,3 +15,14 @@ MODELS=("qwen2.5:0.5b" "all-minilm:22m")
 [ "$(id -u)" = 0 ] || { echo "error: run with sudo"; exit 1; }
 command -v docker >/dev/null || { echo "error: docker not found"; exit 1; }
 
+echo "setp 1: loading images"
+for img in "${IMAGES[@]}"; do
+    if docker image inspect "$img" >/dev/null 2>&1; then
+        echo "  $img present"; continue
+    fi
+    f="$OFFLINE/images/$(echo "$img" | tr '/:' '__').tar.zst"
+    [ -f "$f" ] || { echo "error: $img not found, run 01 again"; exit 1; }
+    echo "  loading $f"
+    zstd -dc "$f" | docker load
+done
+
