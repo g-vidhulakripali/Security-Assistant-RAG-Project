@@ -88,4 +88,27 @@ build {
       "ping -c 1 127.0.0.1",
     ]
   }
+  provisioner "shell" {
+    inline = ["mkdir -m 700 /tmp/werkblick && mkdir -p /tmp/werkblick/scripts /tmp/werkblick/rag /tmp/werkblick/portal/static /tmp/werkblick/portal/templates /tmp/werkblick/offline/portal"]
+  }
+
+  provisioner "file" {
+    source = "${path.root}/rag/"
+    destination = "/tmp/werkblick/rag"
+  }
+
+  provisioner "file" {
+    source = "${path.root}/scripts/01-install-docker.sh"
+    destination = "/tmp/werkblick/scripts/01-install-docker.sh"
+  }
+
+  provisioner "file" {
+    source = "${path.root}/scripts/02-deploy-openwebui.sh"
+    destination = "/tmp/werkblick/scripts/02-deploy-openwebui.sh"
+  }
+
+  provisioner "file" {
+    source = "${path.root}/scripts/03-seed-tickets.py"
+    destination = "/tmp/werkblick/scripts/03-seed-tickets.py"
+  }
 }
