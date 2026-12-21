@@ -1,0 +1,11 @@
+<domain type="kvm">
+  <name>{name}</name>
+  <uuid>{uuid}</uuid>
+  <vcpu>{cpus}</vcpu>
+  <memory unit="MiB">{memory}</memory>
+  <os><type arch="x86_64">hvm</type></os>
+  <features><acpi/><apic/></features>
+  <cpu mode="host-passthrough"/>
+  <devices>
+  </devices>
+</domain>
