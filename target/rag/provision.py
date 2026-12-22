@@ -50,3 +50,13 @@ def link(db, admin, customer, passwords):
             db.execute("""INSERT INTO audit_logs(customer_id,event_type,result)
                           VALUES(?,'account_link','ok')""", (cid,))
     return uid, token
+
+
+def verify_chat(token, tid):
+    if PIPE not in [m["id"] for m in api("/api/models", token=token)["data"]]:
+        raise SystemExit("Assistant is missing from customer models.")
+    answer = api("/api/chat/completions", dict(model=PIPE, stream=False,
+        messages=[dict(role="user", content=f"Status of ticket #{tid}?")]), token)
+    if not answer["choices"][0]["message"]["content"].startswith(f"Ticket #{tid} "):
+        raise SystemExit("Authorized WebUI lookup failed.")
+    print("Authorized WebUI lookup passed.")
