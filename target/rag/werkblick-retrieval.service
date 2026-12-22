@@ -1,0 +1,21 @@
+[Unit]
+Description=Werkblick retrieval
+After=network.target docker.service ollama.service
+
+[Service]
+User=werkblick
+Group=werkblick
+WorkingDirectory=/opt/rag-lab/rag
+EnvironmentFile=/etc/werkblick/rag.env
+ExecStart=/opt/rag-lab/venv/bin/python bridge.py
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/rag-lab/data /opt/rag-lab/bridge
+
+[Install]
+WantedBy=multi-user.target

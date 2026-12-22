@@ -1,0 +1,6 @@
+services:
+  synapse:
+    image: g07local-synapse:1.140.0
+    entrypoint: ["/bin/bash", "/g07-start.sh"]
+    environment:
+      SYNAPSE_REPORT_STATS: "no"

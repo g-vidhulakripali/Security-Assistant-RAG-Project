@@ -1,0 +1,7 @@
+{
+    "version": "2.0.0",
+    "mapUrl": "./map.tmj",
+    "areas": [],
+    "entities": {},
+    "entityCollections": []
+}

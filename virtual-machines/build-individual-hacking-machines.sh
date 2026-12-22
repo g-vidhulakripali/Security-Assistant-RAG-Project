@@ -589,7 +589,7 @@ cat > $KALI_DIR/vm.xml << EOF
   </metadata>
   <memory unit="KiB">4194304</memory>
   <currentMemory unit="KiB">4194304</currentMemory>
-  <vcpu placement="static">2</vcpu>
+  <vcpu placement="static">1</vcpu>
   <os>
     <type arch="x86_64" machine="pc-q35-9.1">hvm</type>
     <boot dev="hd"/>

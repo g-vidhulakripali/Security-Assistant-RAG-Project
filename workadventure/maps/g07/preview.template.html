@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>G07 · RAG Support Lab</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #e5f5ff;
+      background: #0c1625;
+      font: 16px system-ui;
+    }
+    main {
+      width: min(98vw, calc((100vh - 130px) * 1.42857), 1280px);
+      min-width: min(98vw, 520px);
+      margin: 12px auto;
+    }
+    header,
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 9px 0;
+    }
+    b {
+      color: #54f2ce;
+    }
+    small {
+      color: #aec8d7;
+    }
+    canvas {
+      width: 100%;
+      display: block;
+      cursor: crosshair;
+      touch-action: manipulation;
+    }
+    button,
+    dialog {
+      color: inherit;
+      background: #182941;
+      border: 1px solid #54728a;
+      border-radius: 6px;
+      padding: 10px 16px;
+    }
+    button {
+      cursor: pointer;
+      background: #54f2ce;
+      color: #0c1625;
+      font-weight: bold;
+    }
+    dialog {
+      max-width: min(90%, 420px);
+      padding: 24px;
+    }
+    dialog::backdrop {
+      background: #071021bc;
+    }
+    h2 {
+      margin: 0 0 12px;
+    }
+    p {
+      line-height: 1.55;
+    }
+  </style>
+  <main>
+    <header>
+      <strong><b>G07</b> &nbsp; / &nbsp; Room preview</strong
+      ><small>Click to walk or use WASD / arrow keys</small>
+    </header>
+    <canvas
+      width="1280"
+      height="896"
+      aria-label="G07 lab, three rows of seven seats"
+    ></canvas>
+    <footer>
+      <span id="status" role="status"></span
+      ><button id="action">Room guide</button>
+    </footer>
+  </main>
+  <dialog>
+    <h2></h2>
+    <p></p>
+    <button onclick="this.parentElement.close()">Back to room</button>
+  </dialog>
+  <script>
+    const grid = __GRID__,
+      canvas = document.querySelector("canvas"),
+      ctx = canvas.getContext("2d");
+    const dialog = document.querySelector("dialog"),
+      action = document.querySelector("#action");
+    const bg = new Image();
+    let pos = grid.indexOf(-2) + 1,
+      route = [];
+    function paint() {
+      ctx.drawImage(bg, 0, 0);
+      const x = (pos % 40) * 32,
+        y = Math.floor(pos / 40) * 32;
+      function rect(a, b, w, h, c) {
+        ctx.fillStyle = c;
+        ctx.fillRect(x + a, y + b, w, h);
+      }
+      rect(2, 25, 28, 5, "#0c182ccc");
+      rect(7, 18, 8, 9, "#172337");
+      rect(17, 18, 8, 9, "#172337");
+      rect(4, 4, 24, 17, "#ff934a");
+      rect(8, 3, 16, 15, "#ffcd68");
+      rect(8, 14, 16, 3, "#fff8d5");
+      rect(4, -13, 24, 19, "#402d37");
+      rect(7, -8, 18, 13, "#eeae81");
+      rect(8, -13, 14, 7, "#402d37");
+      rect(10, -4, 3, 4, "#20263a");
+      rect(20, -4, 3, 4, "#20263a");
+      rect(10, -26, 12, 4, "#fff");
+      rect(13, -22, 6, 4, "#fff");
+      const n = grid[pos];
+      document.querySelector("#status").textContent =
+        n > 0
+          ? "Desk " + String(n).padStart(2, "0") + " · Press SPACE"
+          : n === -3
+            ? "Return to laboratory"
+            : "Walk to a colored chair";
+      action.textContent =
+        n > 0 ? "Use desk" : n === -3 ? "Exit preview" : "Room guide";
+    }
+    function neighbors(p) {
+      return [p - 40, p + 40, p - 1, p + 1].filter(
+        (q) =>
+          grid[q] !== undefined &&
+          grid[q] !== -1 &&
+          Math.abs((q % 40) - (p % 40)) <= 1,
+      );
+    }
+    canvas.onclick = (e) => {
+      const r = canvas.getBoundingClientRect();
+      let goal =
+        Math.floor(((e.clientY - r.top) * 28) / r.height) * 40 +
+        Math.floor(((e.clientX - r.left) * 40) / r.width);
+      if (grid[goal] === -1) {
+        const seat = [40, 80, 39, 41, 79, 81]
+          .map((d) => goal + d)
+          .find((q) => grid[q] > 0);
+        if (!seat) return;
+        goal = seat;
+      }
+      if (goal === pos) return action.click();
+      const prev = new Map([[pos, null]]),
+        queue = [pos];
+      for (const p of queue) {
+        if (p === goal) break;
+        for (const q of neighbors(p))
+          if (!prev.has(q)) {
+            prev.set(q, p);
+            queue.push(q);
+          }
+      }
+      route = [];
+      if (prev.has(goal))
+        for (let q = goal; q !== pos; q = prev.get(q)) route.unshift(q);
+    };
+    setInterval(() => {
+      if (route.length && !dialog.open) {
+        pos = route.shift();
+        paint();
+      }
+    }, 75);
+    const KALI =
+      "http://127.0.0.1:6087/vnc.html?autoconnect=1&resize=scale&reconnect=1";
+    action.onclick = () => {
+      route = [];
+      const n = grid[pos];
+      const h2 = dialog.querySelector("h2"),
+        p = dialog.querySelector("p");
+      if (n > 0) {
+        dialog.style.maxWidth = "min(96vw,1040px)";
+        h2.textContent = "Workstation " + n + " \u2014 Kali";
+        p.innerHTML =
+          '<iframe src="' +
+          KALI +
+          '" style="width:100%;height:60vh;border:0;border-radius:6px;background:#000"></iframe>' +
+          "<br><small>Live Kali VM. If it stays black, the viewer isn't running or the browser blocked embedding \u2014 " +
+          '<a href="' +
+          KALI +
+          '" target="_blank" style="color:#54f2ce">open Kali in a new tab</a>. From Kali, ping the target 10.10.10.10.</small>';
+        dialog.showModal();
+        return;
+      }
+      dialog.style.maxWidth = "";
+      h2.textContent = n === -3 ? "Laboratory exit" : "G07 room guide";
+      p.textContent =
+        n === -3
+          ? "The campus room returns to laboratory.wam here."
+          : "Click any desk or walk to its chair, then press Space. The exit is at the bottom left.";
+      dialog.showModal();
+    };
+    onkeydown = (e) => {
+      if (dialog.open) return;
+      const delta = {
+        ArrowUp: -40,
+        ArrowDown: 40,
+        ArrowRight: 1,
+        ArrowLeft: -1,
+        w: -40,
+        s: 40,
+        d: 1,
+        a: -1,
+      }[e.key];
+      if (e.code === "Space") {
+        e.preventDefault();
+        action.click();
+      }
+      if (delta) {
+        e.preventDefault();
+        route = [];
+        if (neighbors(pos).includes(pos + delta)) {
+          pos += delta;
+          paint();
+        }
+      }
+    };
+    bg.onload = paint;
+    bg.src = "__IMAGE__";
+  </script>
+</html>

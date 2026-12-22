@@ -17,5 +17,5 @@ mkdir -p /media/share
 
 # Add to fstab
 cat >>/etc/fstab <<EOF
-share /media/share  9p  trans=virtio    0   0
+share /media/share  9p  trans=virtio,nofail,x-systemd.device-timeout=1s    0   0
 EOF

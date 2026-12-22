@@ -1,0 +1,30 @@
+services:
+  synapse:
+    profiles: [disabled]
+  oidc-server-mock:
+    profiles: [disabled]
+  redisinsight:
+    profiles: [disabled]
+  play:
+    environment:
+      OPENID_CLIENT_ID: ""
+      OPENID_CLIENT_SECRET: ""
+      OPENID_CLIENT_ISSUER: ""
+      OPENID_SCOPE: ""
+      MAP_EDITOR_ALLOW_ALL_USERS: "true"
+      MATRIX_API_URI: ""
+      MATRIX_PUBLIC_URI: ""
+      MATRIX_ADMIN_USER: ""
+      MATRIX_ADMIN_PASSWORD: ""
+      MATRIX_DOMAIN: ""
+      DISABLE_ANONYMOUS: "false"
+      PROVIDE_DEFAULT_WOKA_NAME: "random"
+      DEFAULT_WOKA_NAME: ""
+      PROVIDE_DEFAULT_WOKA_TEXTURE: "no"
+      SKIP_CAMERA_PAGE: "true"
+      ENABLE_CHAT: "${G07_CHAT:-false}"
+      ENABLE_CHAT_UPLOAD: "false"
+  back:
+    environment:
+      ENABLE_CHAT: "${G07_CHAT:-false}"
+      ENABLE_CHAT_UPLOAD: "false"
