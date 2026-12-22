@@ -24,6 +24,16 @@ def arguments():
     commands.add_parser("status", help="List attempts for this instance")
     inspect = commands.add_parser("inspect", help="Show progress for one attempt")
     inspect.add_argument("attempt", type=int)
+    submit = commands.add_parser("submit", help="Record a JSON evidence submission")
+    submit.add_argument("attempt", type=int)
+    submit.add_argument("file", type=Path)
+    review = commands.add_parser("review", help="Score the latest submission")
+    review.add_argument("attempt", type=int)
+    review.add_argument("scenario", choices=a.IDS)
+    review.add_argument("scores", type=int, nargs=len(a.FIELDS), help=", ".join(a.FIELDS))
+    review.add_argument("--feedback", required=True)
+    review.add_argument("--outcome", choices=("completed", "needs_review", "inconclusive"), default="completed")
+    review.add_argument("--adjust", action="store_true")
     return parser.parse_args()
 
 
@@ -46,9 +56,24 @@ def execute(db, opts):
             FROM attempts WHERE instance=? ORDER BY id
         """, (instance,))
         return {"instance": instance, "attempts": [dict(row) for row in rows]}
+    aid = opts.attempt
+    row = a.attempt(db, instance, aid, active=opts.cmd != "inspect")
+    if opts.cmd == "submit":
+        a.require(opts.file.stat().st_size <= 65536, "Submission too large")
+        a.submit(db, row, json.loads(opts.file.read_text(encoding="utf-8")))
+        return {"attempt": aid, "state": "evidence_submitted"}
+    if opts.cmd == "review":
+        a.review(db, aid, scenarios[opts.scenario], opts.scores, opts.feedback, opts.outcome, opts.adjust)
+        return {"points": a.latest(db, aid, opts.scenario)["points"]}
     if opts.cmd == "inspect":
-        a.attempt(db, instance, opts.attempt, active=False)
-        return {"progress": a.progress(db, opts.attempt, scenarios)}
+        submissions = db.execute("SELECT * FROM evidence WHERE attempt=? ORDER BY id", (aid,))
+        history = db.execute("""
+            SELECT e.sid, r.* FROM reviews r JOIN evidence e ON e.id=r.evidence_id
+            WHERE e.attempt=? ORDER BY r.id
+        """, (aid,))
+        return {"progress": a.progress(db, aid, scenarios),
+                "submissions": [dict(item) for item in submissions],
+                "history": [dict(item) for item in history]}
 
 
 def main():

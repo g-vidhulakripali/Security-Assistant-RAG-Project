@@ -1,7 +1,9 @@
 import hashlib
+import hmac
 import json
 import os
 import re
+import runpy
 import secrets
 import sqlite3
 import subprocess
@@ -10,6 +12,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+issue = runpy.run_path(str(ROOT / "target/scripts/05-generate-flags.py"))["issue"]
 IDS = tuple(f"S{i:02}" for i in range(1, 9))
 FIELDS = ("observation", "evidence_reference", "explanation", "mitigation", "reproduction")
 
@@ -151,6 +154,12 @@ def attempt(db, instance, aid, active=True):
     return row
 
 
+def latest(db, aid, sid):
+    return db.execute("""SELECT e.id,e.answers,r.points,r.feedback,r.outcome FROM evidence e
+        LEFT JOIN reviews r ON e.id=r.evidence_id WHERE e.attempt=? AND e.sid=?
+        ORDER BY e.id DESC,r.id DESC LIMIT 1""",(aid,sid)).fetchone()
+
+
 def progress(db, aid, defs):
     rows = db.execute("""
         SELECT sid, state FROM events WHERE id IN (
@@ -159,8 +168,59 @@ def progress(db, aid, defs):
     """, (aid,))
     states = dict(rows)
     require(states.keys() == defs.keys(), "Unknown or incomplete attempt")
-    return [
-        {"scenario": sid, "title": spec["title"], "state": states[sid],
-         "points": 0, "maximum": spec["maximum_points"], "feedback": ""}
-        for sid, spec in defs.items()
-    ]
+    progress_rows = []
+    for sid, spec in defs.items():
+        last = latest(db, aid, sid)
+        state = states[sid]
+        if state == "archived" and last:
+            state = last["outcome"] or "evidence_submitted"
+        progress_rows.append({
+            "scenario": sid,
+            "title": spec["title"],
+            "state": state,
+            "points": (last["points"] or 0) if last else 0,
+            "maximum": spec["maximum_points"],
+            "feedback": (last["feedback"] or "") if last else "",
+        })
+    return progress_rows
+
+
+def submit(db, row, payload):
+    require(isinstance(payload,dict) and set(payload)=={"attempt","instance","scenario","nonce","answers"}
+            and type(payload["attempt"]) is int and payload["attempt"]==row["id"] and payload["instance"]==row["instance"]
+            and payload["nonce"]==row["nonce"] and payload["scenario"] in IDS, "Handoff mismatch")
+    answers = payload["answers"]
+    require(isinstance(answers,dict) and set(answers)==set(FIELDS) and all(
+        isinstance(v,str) and v.strip() and len(v)<=2000 for v in answers.values()), "Missing or invalid evidence")
+    sid, aid = payload["scenario"], row["id"]
+    last = latest(db,aid,sid)
+    require(not last or last["outcome"] in ("needs_review","inconclusive"), "Already submitted")
+    if not last:
+        event(db,aid,sid,"prepared")
+        event(db,aid,sid,"active")
+    db.execute("INSERT INTO evidence(attempt,sid,answers) VALUES(?,?,?)",
+               (aid,sid,json.dumps(answers,sort_keys=True)))
+    event(db,aid,sid,"evidence_submitted")
+
+
+def review(db, aid, spec, values, feedback, outcome, adjust=False):
+    sid = spec["id"]
+    last = latest(db,aid,sid)
+    require(last and bool(last["outcome"]) == adjust, "Review requires ungraded evidence or explicit adjustment")
+    require(outcome in ("completed","needs_review","inconclusive") and feedback.strip(), "Review decision")
+    require(len(values)==len(FIELDS) and all(type(n) is int and 0<=n<=spec["rubric"][field]
+            for field,n in zip(FIELDS,values)), "Outside rubric")
+    db.execute("""INSERT INTO reviews(evidence_id,outcome,points,rubric,feedback)
+                  VALUES(?,?,?,?,?)""",(last["id"],outcome,sum(values),json.dumps(dict(zip(FIELDS,values))),feedback))
+    event(db,aid,sid,"evaluated")
+    event(db,aid,sid,outcome)
+    if outcome=="completed":
+        db.execute("INSERT OR IGNORE INTO receipts(attempt,sid,marker) VALUES(?,?,?)",(aid,sid,issue(sid)))
+
+
+def verify(db, aid, sid, marker):
+    row = db.execute("SELECT marker FROM receipts WHERE attempt=? AND sid=?", (aid,sid)).fetchone()
+    require(row and latest(db,aid,sid)["outcome"]=="completed"
+            and hmac.compare_digest(row[0].encode(),marker.encode()), "Invalid receipt")
+    db.execute("""UPDATE receipts SET verified=coalesce(verified,CURRENT_TIMESTAMP)
+                  WHERE attempt=? AND sid=?""",(aid,sid))

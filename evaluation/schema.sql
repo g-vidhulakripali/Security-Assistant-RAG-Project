@@ -35,4 +35,14 @@ CREATE TABLE IF NOT EXISTS events (
 
 CREATE INDEX IF NOT EXISTS history ON events(attempt, sid, id);
 
+CREATE TABLE IF NOT EXISTS evidence(
+ id INTEGER PRIMARY KEY, attempt INTEGER REFERENCES attempts, sid TEXT, answers TEXT,
+ created TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(attempt,sid,answers));
+CREATE TABLE IF NOT EXISTS reviews(
+ id INTEGER PRIMARY KEY, evidence_id INTEGER REFERENCES evidence, outcome TEXT, points INTEGER,
+ rubric TEXT, feedback TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS receipts(
+ attempt INTEGER REFERENCES attempts, sid TEXT, marker TEXT UNIQUE,
+ created TEXT DEFAULT CURRENT_TIMESTAMP, verified TEXT, PRIMARY KEY(attempt,sid));
+
 PRAGMA user_version = 1;
