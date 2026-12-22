@@ -21,4 +21,18 @@ class Pipe:
             return "Please ask a text question of up to 2,000 characters."
         previous = next((m["content"] for m in reversed(messages[:-1])
                          if m.get("role") == "assistant" and isinstance(m.get("content"), str)), "")
-                        
+        try:
+            payload = dict(key=(BRIDGE / "key").read_text().strip(),
+                           uid=__user__["id"], question=question, previous=previous[:100],
+                           conversation=str((__metadata__ or {}).get("chat_id") or "")[:128])
+            reader, writer = await asyncio.wait_for(
+                asyncio.open_unix_connection(str(BRIDGE / "support.sock")), 3)
+            try:
+                writer.write(json.dumps(payload).encode() + b"\n")
+                await writer.drain()
+                return json.loads(await asyncio.wait_for(reader.readline(), 130))
+            finally:
+                writer.close()
+                await writer.wait_closed()
+        except Exception:
+            return "Support is temporarily unavailable. Try again shortly."                
