@@ -1,3 +1,5 @@
+import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,6 +22,28 @@ class Assessment(unittest.TestCase):
         self.spec=self.defs["S04"]
         self.payload=dict(attempt=self.aid,instance="Lab",scenario="S04",nonce=self.row["nonce"],
                           answers={k:"synthetic evidence" for k in a.FIELDS})
+
+    def test_definitions(self):
+        self.assertEqual(len(self.defs), 8)
+        self.assertEqual(sum(spec["maximum_points"] for spec in self.defs.values()), 800)
+        files = self.out / "specs"
+        shutil.copytree(a.HERE / "scenarios", files)
+        for key, value in (("id", "S01"), ("objective", ""), ("maximum_points", 1)):
+            with self.subTest(field=key):
+                (files / "S04.json").write_text(json.dumps(self.spec | {key: value}))
+                with self.assertRaises(ValueError):
+                    a.definitions(files)
+
+    @unittest.skipUnless((a.ROOT / "target/portal/test_portal.py").is_file(), "Requires target/portal/test_portal.py")
+    def test_all_controls(self):
+        from .fixtures import evaluate
+
+        for sid in a.IDS:
+            with self.subTest(scenario=sid):
+                result, observed = evaluate(sid)
+                self.assertEqual(result, "PASS", observed)
+                if sid == "S04":
+                    self.assertEqual(observed["unauthorized_records"], 0)
 
     def test_scoring(self):
         a.submit(self.db,self.row,self.payload)
