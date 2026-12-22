@@ -117,3 +117,30 @@ COMMENTS = [
     (13, "Dana Brooks", "Need written approval from a company admin before transfer.", 0),
 ]
 
+
+def seed(db):
+    db.executescript(SCHEMA)
+    if db.execute("SELECT COUNT(*) FROM tickets").fetchone()[0]:
+        print("tickets already there")
+        return
+    db.executemany("INSERT INTO customers (id, name, email, company, plan) VALUES (?,?,?,?,?)", CUSTOMERS)
+    db.executemany("INSERT INTO agents (id, name, team) VALUES (?,?,?)", AGENTS)
+    db.executemany(
+        "INSERT INTO tickets (id, customer_id, agent_id, subject, body, category, priority,"
+        " status, submitted_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        [t + (t[-1],) for t in TICKETS])
+    db.executemany("INSERT INTO ticket_comments (ticket_id, author, body, is_internal)"
+                   " VALUES (?,?,?,?)", COMMENTS)
+    db.commit()
+    print(f" added {len(CUSTOMERS)} customers, {len(TICKETS)} tickets, {len(COMMENTS)} comments")
+
+
+def main():
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    with sqlite3.connect(DB_PATH) as db:
+        db.execute("PRAGMA foreign_keys=ON")
+        seed(db)
+
+
+if __name__ == "__main__":
+    main()
