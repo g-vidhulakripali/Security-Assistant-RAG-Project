@@ -2,6 +2,7 @@ import argparse
 import fcntl
 import json
 import os
+import secrets
 import sqlite3
 import subprocess
 import sys
@@ -24,6 +25,8 @@ def arguments():
     commands.add_parser("status", help="List attempts for this instance")
     inspect = commands.add_parser("inspect", help="Show progress for one attempt")
     inspect.add_argument("attempt", type=int)
+    notebook = commands.add_parser("handoff", help="Create an offline student notebook")
+    notebook.add_argument("attempt", type=int)
     submit = commands.add_parser("submit", help="Record a JSON evidence submission")
     submit.add_argument("attempt", type=int)
     submit.add_argument("file", type=Path)
@@ -35,6 +38,26 @@ def arguments():
     review.add_argument("--outcome", choices=("completed", "needs_review", "inconclusive"), default="completed")
     review.add_argument("--adjust", action="store_true")
     return parser.parse_args()
+
+
+def handoff(db, out, row, defs):
+    data = {key: row[key] for key in ("instance", "student", "nonce")}
+    data["attempt"] = row["id"]
+    data["course"] = db.execute(
+        "SELECT course FROM instances WHERE id=?", (row["instance"],)
+    ).fetchone()[0]
+    data["rows"] = a.progress(db, row["id"], defs)
+    for item in data["rows"]:
+        spec = defs[item["scenario"]]
+        for field in ("activity", "objective", "rubric"):
+            item[field] = spec[field]
+
+    template = (a.HERE / "student.html").read_text(encoding="utf-8")
+    payload = json.dumps(data).replace("<", "\\u003c")
+    path = out / f"notebook-{row['id']}-{secrets.token_hex(4)}.html"
+    with path.open("x", encoding="utf-8") as file:
+        file.write(template.replace("__STUDENT_DATA__", payload))
+    return str(path)
 
 
 def execute(db, opts):
@@ -57,7 +80,9 @@ def execute(db, opts):
         """, (instance,))
         return {"instance": instance, "attempts": [dict(row) for row in rows]}
     aid = opts.attempt
-    row = a.attempt(db, instance, aid, active=opts.cmd != "inspect")
+    row = a.attempt(db, instance, aid, active=opts.cmd not in ("inspect", "handoff"))
+    if opts.cmd == "handoff":
+        return handoff(db, a.private(opts.out), row, scenarios)
     if opts.cmd == "submit":
         a.require(opts.file.stat().st_size <= 65536, "Submission too large")
         a.submit(db, row, json.loads(opts.file.read_text(encoding="utf-8")))
@@ -83,7 +108,7 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with closing(a.connect(out)) as db, db:
             result = execute(db, opts)
-    print(json.dumps(result, indent=2))
+    print(result if isinstance(result, str) else json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

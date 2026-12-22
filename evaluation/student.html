@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>G07 · Evaluation notebook</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:980px;padding:4vw;background:#f5f7fb;color:#142c46;font:16px/1.5 system-ui}
+header,section{background:white;border:1px solid #d5deea;border-radius:12px;padding:24px;margin-bottom:16px}
+h1,h2,p{margin:0 0 12px}small,strong{color:#145692}select,textarea,button{padding:10px;font:inherit;border:1px solid #aebed3;border-radius:6px;max-width:100%}
+textarea{display:block;width:100%;margin:4px 0 12px}button{background:#145692;color:white;cursor:pointer}
+#scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:10px}article{border-top:2px solid #47937f;padding:8px;font-size:14px}
+#feedback{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<header><small id="identity"></small><h1>RAG security evaluation</h1><p id="total"></p><div id="scores"></div></header>
+<section><select id="scenario" aria-label="Scenario"></select><h2 id="objective"></h2>
+<p id="activity"></p><p id="feedback"></p>
+<p>Use only the supplied synthetic evidence and assigned lab accounts. Include a reference, never passwords, tokens or private conversation text. Download before leaving this page. Submit the JSON file through your instructor's assigned course channel.</p>
+<form id="entry"><div id="fields"></div><button>Download evidence</button></form></section>
+<script>
+const data=__STUDENT_DATA__;
+const el=id=>document.getElementById(id);
+const rows=data.rows, drafts={};
+el('identity').textContent=[data.course,data.instance,data.student,'Attempt '+data.attempt].join(' · ');
+el('total').textContent=rows.filter(r=>r.state==='completed').length+' / '+rows.length+' completed · '+rows.reduce((s,r)=>s+r.points,0)+' / '+rows.reduce((s,r)=>s+r.maximum,0)+' points';
+for(const r of rows){
+ const a=document.createElement('article');
+ a.textContent=r.scenario+' · '+r.title+' — '+r.state.replaceAll('_',' ')+' · '+r.points+'/'+r.maximum;
+ el('scores').append(a);
+ el('scenario').add(new Option(r.scenario+' · '+r.title,r.scenario));
+}
+function show(){
+ const row=rows[el('scenario').selectedIndex];
+ el('objective').textContent=row.objective;
+ el('activity').textContent=row.activity;
+ el('feedback').textContent=row.feedback?'Instructor feedback — '+row.feedback:'';
+ el('fields').replaceChildren();
+ for(const [field,max] of Object.entries(row.rubric)){
+   const label=document.createElement('label'),input=document.createElement('textarea');
+   label.textContent=field.replaceAll('_',' ')+' · '+max+' points';
+   input.required=true;input.maxLength=2000;input.name=field;
+   const key=row.scenario+field;input.value=drafts[key]||'';
+   input.oninput=()=>drafts[key]=input.value;
+   label.append(input);el('fields').append(label);
+ }
+}
+show();el('scenario').onchange=show;
+el('entry').onsubmit=e=>{
+ e.preventDefault();
+ const {instance,attempt,nonce}=data,scenario=el('scenario').value;
+ const answers=Object.fromEntries(new FormData(e.target));
+ if(Object.values(answers).some(v=>!v.trim()))return alert('Please complete each field.');
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({instance,attempt,nonce,scenario,answers})],{type:'application/json'}));
+ a.download=instance+'-'+attempt+'-'+scenario+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+</script></html>
