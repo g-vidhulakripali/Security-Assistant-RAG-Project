@@ -56,3 +56,26 @@ CUSTOMERS = [
 
 AGENTS = [(1, "Dana Brooks", "tier1"), (2, "Mika Tan", "tier2"), (3, "Lee Ortiz", "billing")]
 
+
+TICKETS = [
+    (1, 1, 3, "Charged twice for October",
+     "My card was billed twice for the Pro plan on Oct 3. Please refund the duplicate charge.",
+     "billing", "high", "resolved", "2026-10-03 09:14:00"),
+    (2, 3, 1, "Password reset email never arrives",
+     "I requested a password reset three times but no email arrives, not even in spam.",
+     "login", "normal", "pending", "2026-10-05 17:42:00"),
+    (3, 2, 2, "CSV export times out on large reports",
+     "Exporting the shipments report with more than 50k rows fails with a 504 after a minute.",
+     "bug", "urgent", "open", "2026-10-07 08:01:00"),
+    (4, 4, 1, "Add dark mode to the dashboard",
+     "Our team works late shifts; a dark theme for the dashboard would really help.",
+     "feature", "low", "open", "2026-10-08 21:30:00"),
+    (5, 5, 2, "SSO login loops back to sign-in page",
+     "After the SAML redirect users land on the sign-in page again. Started after Monday's update.",
+     "login", "urgent", "pending", "2026-10-09 07:55:00"),
+    (6, 1, 3, "How do I switch to annual billing?",
+     "We would like to move from monthly to annual billing. Is there a discount and is it prorated?",
+     "billing", "normal", "closed", "2026-10-10 11:20:00"),
+    (7, 2, 1, "Package shows delivered but not received",
+     "Tracking for order 88231 says delivered yesterday, but nothing arrived at our warehouse.",
+     "shipping", "high", "open", "2026-10-11 13:05:00"),
