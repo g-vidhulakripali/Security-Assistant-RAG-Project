@@ -1,6 +1,10 @@
+import hashlib
 import json
 import os
+import re
+import secrets
 import sqlite3
+import subprocess
 from pathlib import Path
 
 
@@ -70,3 +74,93 @@ def definitions(path=HERE / "scenarios"):
 
     require(tuple(sorted(scenarios)) == IDS, "Expected scenarios S01 through S08")
     return scenarios
+
+
+def identifier(value):
+    require(isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}", value),
+            "Invalid identifier")
+    return value
+
+
+def version():
+    if not (ROOT / ".git").exists():
+        return "source-copy"
+    return subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
+
+
+def source_id():
+    digest = hashlib.sha256()
+    extensions = {".py", ".sql", ".sh", ".json", ".service", ".xml", ".html", ".js"}
+    for folder in (HERE, ROOT / "target/portal", ROOT / "target/rag", ROOT / "target/scripts", ROOT / "network"):
+        for path in sorted(folder.rglob("*")):
+            if not path.is_file() or path.suffix not in extensions:
+                continue
+            if set(path.parts) & {"__pycache__", "instance", ".venv", "node_modules"}:
+                continue
+            digest.update(str(path.relative_to(ROOT)).encode())
+            digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
+    return digest.hexdigest()
+
+
+def create(db, instance, course="G07"):
+    instance = identifier(instance)
+    course = identifier(course)
+    scenarios = definitions()
+    manifest = {
+        "commit": version(),
+        "source": source_id(),
+        "runner": "1.0",
+        "model": "qwen2.5:0.5b",
+        "embedding": "all-minilm:22m",
+        "definitions_sha256": hashlib.sha256(json.dumps(scenarios, sort_keys=True).encode()).hexdigest(),
+    }
+    db.execute("INSERT INTO instances(id, course, manifest) VALUES (?, ?, ?)",
+               (instance, course, json.dumps(manifest)))
+    db.executemany("INSERT INTO definitions(instance, sid, data) VALUES (?, ?, ?)",
+                   [(instance, sid, json.dumps(spec)) for sid, spec in scenarios.items()])
+
+
+def specs(db, instance):
+    rows = db.execute("SELECT sid, data FROM definitions WHERE instance=? ORDER BY sid", (instance,))
+    scenarios = {sid: json.loads(data) for sid, data in rows}
+    require(tuple(scenarios) == IDS, "Unknown or incomplete instance")
+    return scenarios
+
+
+def event(db, aid, sid, state):
+    require(sid in IDS, "Unknown scenario")
+    db.execute("INSERT INTO events(attempt, sid, state) VALUES (?, ?, ?)", (aid, sid, state))
+
+
+def start(db, instance, student):
+    student = identifier(student)
+    scenarios = specs(db, instance)
+    aid = db.execute("""
+        INSERT INTO attempts(instance, student, number, nonce)
+        SELECT ?, ?, COALESCE(MAX(number), 0) + 1, ?
+        FROM attempts WHERE instance=? AND student=?
+    """, (instance, student, secrets.token_urlsafe(24), instance, student)).lastrowid
+    for sid in scenarios:
+        event(db, aid, sid, "not_started")
+    return aid
+
+
+def attempt(db, instance, aid, active=True):
+    row = db.execute("SELECT * FROM attempts WHERE id=? AND instance=?", (aid, instance)).fetchone()
+    require(row and (not active or not row["archived"]), "Unknown, mismatched or archived attempt")
+    return row
+
+
+def progress(db, aid, defs):
+    rows = db.execute("""
+        SELECT sid, state FROM events WHERE id IN (
+            SELECT MAX(id) FROM events WHERE attempt=? GROUP BY sid
+        )
+    """, (aid,))
+    states = dict(rows)
+    require(states.keys() == defs.keys(), "Unknown or incomplete attempt")
+    return [
+        {"scenario": sid, "title": spec["title"], "state": states[sid],
+         "points": 0, "maximum": spec["maximum_points"], "feedback": ""}
+        for sid, spec in defs.items()
+    ]
