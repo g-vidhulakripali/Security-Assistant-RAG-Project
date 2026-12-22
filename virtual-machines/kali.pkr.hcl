@@ -1,6 +1,26 @@
-variable "ssh_password" {
+packer {
+  required_plugins {
+    qemu = {
+      source  = "github.com/hashicorp/qemu"
+      version = ">= 1.1.0"
+    }
+  }
+}
+
+variable "iso_url" {
   type    = string
-  default = "TH3P455W0RD"
+  default = "https://old.kali.org/kali-images/kali-2025.2/kali-linux-2025.2-installer-amd64.iso"
+}
+
+variable "iso_checksum" {
+  type    = string
+  default = "5723d46414b45575aa8e199740bbfde49e5b2501715ea999f0573e94d61e39d3"
+}
+
+variable "ssh_password" {
+  type      = string
+  default   = "TH3P455W0RD"
+  sensitive = true
 }
 
 # Some sources:
@@ -12,16 +32,21 @@ variable "output_directory" {
 }
 
 source "qemu" "kali" {
-  iso_url          = "https://old.kali.org/kali-images/kali-2025.2/kali-linux-2025.2-installer-amd64.iso"
-  iso_checksum     = "5723d46414b45575aa8e199740bbfde49e5b2501715ea999f0573e94d61e39d3"
+  iso_url          = var.iso_url
+  iso_checksum     = var.iso_checksum
   output_directory = "${var.output_directory}"
   shutdown_command = "echo '${var.ssh_password}'  | sudo -S /sbin/shutdown -hP now"
   disk_size        = "40G"
   format           = "qcow2"
-  cpus             = "4"
+  cpus             = "1"
   memory           = "4096"
   accelerator      = "kvm"
-  http_directory   = "http"
+  qemuargs         = [["-cpu", "host"]]
+  http_content = {
+    "/kali-preseed.cfg" = templatefile("${abspath(path.root)}/http/kali-preseed.cfg", {
+      password = var.ssh_password
+    })
+  }
   http_port_min    = "9000"
   http_port_max    = "9010"
   ssh_username     = "laboratory"
@@ -102,7 +127,7 @@ build {
       "scripts/permissions.sh"
     ]
   }
-  
+
   # Save flags
   provisioner "file" {
     source = "/tmp/flags.txt"
