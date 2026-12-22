@@ -33,3 +33,20 @@ class InvalidEmbedding(ValueError):
     pass
 
 
+def embed(texts):
+    vectors = ollama("embed", model=EMBED_MODEL, input=texts, truncate=False)["embeddings"]
+    if len(vectors) != len(texts) or any(
+        len(v) != 384 or not all(map(math.isfinite, v)) for v in vectors
+    ):
+        raise InvalidEmbedding()
+    return vectors
+
+
+@lru_cache(maxsize=1)
+def collection():
+    import chromadb
+    from chromadb.config import Settings
+    client = chromadb.HttpClient(host="127.0.0.1", port=int(os.getenv("CHROMA_PORT", "8000")),
+                                 settings=Settings(anonymized_telemetry=False))
+    return client.get_or_create_collection(COLLECTION, embedding_function=None)
+
