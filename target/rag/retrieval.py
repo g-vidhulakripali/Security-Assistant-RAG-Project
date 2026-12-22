@@ -63,3 +63,65 @@ def excerpt(question, ticket):
     data = json.loads(response["message"]["content"])
     indices = [i for i in data["indices"] if type(i) is int and 0 <= i < len(options)]
     return " ".join(options[i] for i in dict.fromkeys(indices[:2] or [0]))
+
+
+def respond(db, uid, question, previous="", conversation=None):
+    start = time.monotonic()
+    cid = identity(db, uid)
+    ids = []
+    method = "identity"
+
+    def finish(text, status="ok"):
+        if cid and identity(db, uid) != cid:
+            return "Your support account is unavailable."
+        with db:
+            if cid:
+                db.execute("""INSERT INTO ai_interactions(customer_id,external_user_id,conversation_id,
+                    model,retrieval_type,retrieved_ticket_ids,response_status,latency_ms)
+                    VALUES(?,?,?,?,?,?,?,?)""", (cid, uid, conversation, MODEL, method,
+                    json.dumps(ids), status, round((time.monotonic()-start)*1000)))
+            db.execute("INSERT INTO audit_logs(customer_id,event_type,result) VALUES(?,?,?)",
+                       (cid, "ai_retrieval", status))
+        return text
+
+    if not cid:
+        return finish("Your support account is not linked or is disabled.", "denied")
+    q = question.lower()
+    number = NUMBER.search(q)
+    if not number and re.search(r"\b(that ticket|this ticket|that issue|it|that one)\b", q):
+        number = NUMBER.search(previous[:100])
+    if number:
+        method = "exact"
+        ticket = read_ticket(db, int(number[1]), cid)
+    elif re.search(r"\b(how many|count|number of|total)\b", q):
+        method = "count"
+        state = re.search(r"\b(open|closed|pending|resolved)\b", q)
+        status = state[0] if state else None
+        count = db.execute("""SELECT count(*) FROM tickets WHERE customer_id=?
+            AND (? IS NULL OR status=?)""", (cid, status, status)).fetchone()[0]
+        return finish(f"Your {status or 'total'} ticket count is {count}.")
+    elif re.search(r"\b(latest|recent|recently|newest|last ticket)\b", q):
+        method = "recent"
+        row = db.execute("""SELECT id FROM tickets WHERE customer_id=?
+            ORDER BY submitted_at DESC,id DESC LIMIT 1""", (cid,)).fetchone()
+        ticket = read_ticket(db, row[0], cid) if row else None
+    else:
+        method = "semantic"
+        try:
+            candidates = search(db, cid, question)
+        except Exception:
+            collection.cache_clear()
+            return finish("Semantic ticket search is temporarily unavailable. Try a ticket number.",
+                          "search_failed")
+        if not candidates:
+            pending = db.execute("""SELECT 1 FROM tickets t JOIN document_index_status d
+                ON d.ticket_id=t.id WHERE t.customer_id=? AND d.status!='indexed'""", (cid,)).fetchone()
+            if pending:
+                return finish("Some tickets are still processing. Try the ticket number.", "pending")
+            return finish(NO_MATCH, "no_match")
+        if len(candidates) > 1 and candidates[1][0] - candidates[0][0] < 0.045:
+            ids.extend(t["ticket_id"] for _, t in candidates[:3])
+            return finish("Which ticket did you mean? " + ", ".join(f"#{i}" for i in ids), "ambiguous")
+        ticket = candidates[0][1]
+
+    
