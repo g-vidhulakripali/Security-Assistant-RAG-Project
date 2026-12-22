@@ -30,3 +30,18 @@ if [[ ! -e "$config" ]]; then
      python3 -c 'import secrets; print("PORTAL_SECRET=" + secrets.token_hex(48))' > "$config"
      printf '%s\n' "SESSION_MINUTES=30" "COOKIE_SECURE=0" "OPEN_WEBUI_URL=http://10.10.10.10:8080/" >> "$config")
 fi
+chmod 0600 "$config"
+export LAB_DIR="$lab"
+if [[ $# -gt 0 ]]; then
+    "$venv/bin/python" "$lab/scripts/03a-setup-customers.py" < "$1"
+else
+    "$venv/bin/python" "$lab/scripts/03a-setup-customers.py" <<< '{}'
+fi
+chown root:werkblick "$lab/data"
+chmod 0770 "$lab/data"
+chown werkblick:werkblick "$db"
+chmod 0600 "$db"
+install -m 0644 "$src/portal/werkblick-portal.service" /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now werkblick-portal
+curl --retry 20 --retry-connrefused --retry-delay 1 --max-time 8 -fsS http://127.0.0.1:8077/health
