@@ -84,3 +84,6 @@ def migrate(path, backups, passwords):
     return backup
 
 
+if __name__ == "__main__":
+    print("backup saved:", migrate(Path(seed["DB_PATH"]), Path("/var/backups/werkblick"),
+                                          json.load(sys.stdin)))
