@@ -10,6 +10,7 @@ from contextlib import closing
 from pathlib import Path
 
 from . import assessment as a
+from . import lab
 
 
 def arguments():
@@ -18,6 +19,14 @@ def arguments():
     parser.add_argument("--instance", default=os.getenv("G07_INSTANCE", "G07-001"))
     commands = parser.add_subparsers(dest="cmd", required=True)
     commands.add_parser("list", help="List evaluation instances")
+    commands.add_parser("preflight", help="Check that the instance and lab network are unused")
+    baseline = commands.add_parser("baseline", help="Prepare and verify the lab VM pair")
+    mode = baseline.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--fresh-build", action="store_true")
+    mode.add_argument("--resume", action="store_true")
+    assign = commands.add_parser("assign", help="Give an attempt a fresh pair of VMs")
+    assign.add_argument("attempt", type=int)
+    commands.add_parser("stop", help="Stop an unassigned pair of lab VMs")
     create = commands.add_parser("create", help="Create an instance with the current scenarios")
     create.add_argument("--course", default="G07")
     start = commands.add_parser("start", help="Start a new student attempt")
@@ -66,6 +75,12 @@ def execute(db, opts):
         return [dict(row) for row in rows]
 
     instance = a.identifier(opts.instance)
+    if opts.cmd == "preflight":
+        a.definitions()
+        existing = db.execute("SELECT 1 FROM instances WHERE id=?", (instance,)).fetchone()
+        a.require(not existing, "Instance already exists")
+        lab.preflight()
+        return "Preflight passed"
     if opts.cmd == "create":
         a.create(db, instance, opts.course)
         return {"instance": instance}
@@ -73,16 +88,32 @@ def execute(db, opts):
         return {"attempt": a.start(db, instance, opts.student)}
 
     scenarios = a.specs(db, instance)
+    out = a.private(opts.out)
+    baseline = out / f"{instance}.baseline.json"
+    if opts.cmd == "baseline":
+        if opts.fresh_build:
+            lab.capture(out, instance)
+        else:
+            a.require("facts" not in json.loads(baseline.read_text()), "Baseline already verified")
+        return lab.replace(out, instance, None, initial=True)
+    if opts.cmd == "stop":
+        return lab.stop(out, instance)
     if opts.cmd == "status":
         rows = db.execute("""
             SELECT id, student, number, created, archived
             FROM attempts WHERE instance=? ORDER BY id
         """, (instance,))
-        return {"instance": instance, "attempts": [dict(row) for row in rows]}
+        verified = baseline.exists() and "facts" in json.loads(baseline.read_text())
+        return {"instance": instance, "baseline": verified, "attempts": [dict(row) for row in rows]}
     aid = opts.attempt
     row = a.attempt(db, instance, aid, active=opts.cmd not in ("inspect", "handoff"))
+    if opts.cmd == "assign":
+        state = json.loads((out / f"{instance}.runtime.json").read_text())
+        retry = not state["verified"] and state["attempt"] == aid
+        a.require(state["attempt"] is None or retry, "End the active attempt before assigning")
+        return lab.replace(out, instance, aid)
     if opts.cmd == "handoff":
-        return handoff(db, a.private(opts.out), row, scenarios)
+        return handoff(db, out, row, scenarios)
     if opts.cmd == "submit":
         a.require(opts.file.stat().st_size <= 65536, "Submission too large")
         a.submit(db, row, json.loads(opts.file.read_text(encoding="utf-8")))
