@@ -8,11 +8,11 @@ NET="suaseclab-isolated"
 SUBNET_PREFIX="10.10.10."
 POOL="suaseclab"
 POOL_DIR="/var/lib/libvirt/images/suaseclab"
-TIMEOUT=300   
-LEASE_SECONDS=3600   
+TIMEOUT="${TIMEOUT:-600}" 
+LEASE_SECONDS=3600  
 
-TARGET_IMG="$ROOT/target/output/target.qcow2"
-KALI_IMG="$ROOT/attacker/output/kali.qcow2"
+TARGET_IMG="${TARGET_IMG:-$ROOT/target/output/target.qcow2}"
+KALI_IMG="${KALI_IMG:-$ROOT/virtual-machines/build-kali/kali_base.qcow2}"
 DOM_T="suas-test-target"
 DOM_K="suas-test-kali"
 
@@ -21,6 +21,26 @@ MAC_K="52:54:00:5a:00:20"
 
 log()  { echo "[test] $*"; }
 fail() { echo; echo "RESULT: FAIL - $*"; exit 1; }
+
+teardown() {
+    local domain volume
+    for domain in "$DOM_K" "$DOM_T"; do
+        if $VIRSH dominfo "$domain" >/dev/null 2>&1; then
+            $VIRSH destroy "$domain" >/dev/null
+        fi
+    done
+    for volume in kali-run.qcow2 target-run.qcow2; do
+        if $VIRSH vol-info --pool "$POOL" "$volume" >/dev/null 2>&1; then
+            $VIRSH vol-delete --pool "$POOL" "$volume" >/dev/null
+        fi
+    done
+}
+if [[ ${1:-} == stop ]]; then
+    log "stopping test VMs and removing temporary overlays"
+    $VIRSH uri >/dev/null
+    teardown
+    exit 0
+fi
 
 for cmd in virsh qemu-img python3; do
     command -v "$cmd" >/dev/null || fail "'$cmd' not found"
@@ -31,26 +51,30 @@ $VIRSH uri >/dev/null 2>&1 || fail "cannot reach qemu:///system (is your user in
 [ "$($VIRSH net-info "$NET" 2>/dev/null | awk '/^Active:/ {print $2}')" = "yes" ] \
     || fail "network $NET not running - run network/setup-network.sh"
 
+network_xml=$($VIRSH net-dumpxml "$NET")
+[[ "$network_xml" != *"<forward"* ]] || fail "$NET has forwarding enabled"
+
+domains=$($VIRSH list --name)
+for domain in $domains; do
+    [[ "$domain" == "$DOM_T" || "$domain" == "$DOM_K" ]] && continue
+    interfaces=$($VIRSH domiflist "$domain")
+    if grep -qw "$NET" <<< "$interfaces"; then
+        fail "isolated network in use by $domain"
+    fi
+done
+
 if ! $VIRSH pool-info "$POOL" >/dev/null 2>&1; then
     log "creating storage pool $POOL at $POOL_DIR"
     $VIRSH pool-define-as "$POOL" dir --target "$POOL_DIR" >/dev/null
     $VIRSH pool-build "$POOL" >/dev/null
     $VIRSH pool-autostart "$POOL" >/dev/null
 fi
-
 [ "$($VIRSH pool-info "$POOL" | awk '/^State:/ {print $2}')" = "running" ] || $VIRSH pool-start "$POOL" >/dev/null
 
-teardown() {
-    $VIRSH destroy "$DOM_T" >/dev/null 2>&1 || true
-    $VIRSH destroy "$DOM_K" >/dev/null 2>&1 || true
-    $VIRSH vol-delete --pool "$POOL" target-run.qcow2 >/dev/null 2>&1 || true
-    $VIRSH vol-delete --pool "$POOL" kali-run.qcow2   >/dev/null 2>&1 || true
-}
 on_exit() {
     local rc=$?    
-    if [ "${KEEP:-0}" = "1" ]; then
-        log "KEEP=1: VMs left running. Console: virsh -c qemu:///system console $DOM_K"
-        log "Stop them with: virsh -c qemu:///system destroy $DOM_K; virsh -c qemu:///system destroy $DOM_T"
+    if [[ "${KEEP:-0}" == 1 && "$rc" == 0 ]]; then
+        log "Both VMs are up on $NET"
     else
         log "tearing down test VMs"
         teardown
@@ -89,37 +113,13 @@ make_overlay kali-run.qcow2   kali-base.qcow2   "$KALI_IMG"
 start_vm() {        
     local xml
     xml=$(mktemp)
-    cat > "$xml" <<EOF
-<domain type="kvm">
-  <name>$1</name>
-  <vcpu>$2</vcpu>
-  <memory unit="MiB">$3</memory>
-  <os><type arch="x86_64">hvm</type></os>
-  <features><acpi/><apic/></features>
-  <cpu mode="host-passthrough"/>
-  <devices>
-    <disk type="volume" device="disk">
-      <driver name="qemu" type="qcow2"/>
-      <source pool="$POOL" volume="$4"/>
-      <target dev="vda" bus="virtio"/>
-    </disk>
-    <interface type="network">
-      <source network="$NET"/>
-      <mac address="$5"/>
-      <model type="virtio"/>
-    </interface>
-    <channel type="unix">
-      <target type="virtio" name="org.qemu.guest_agent.0"/>
-    </channel>
-    <serial type="pty"/>
-    <console type="pty"/>
-    <!-- A VGA device is required: without any video device the guests hang
-         at 100% CPU during early boot. VNC is local-only, for watching. -->
-    <video><model type="vga"/></video>
-    <graphics type="vnc" listen="127.0.0.1"/>
-  </devices>
-</domain>
-EOF
+    python3 - "$ROOT/network/guest.xml" "$1" "$2" "$3" "$4" "$5" "$POOL" "$NET" > "$xml" <<'PY'
+import sys, uuid
+_, path, name, cpus, memory, volume, mac, pool, net = sys.argv
+with open(path) as template:
+    print(template.read().format(name=name, uuid=uuid.uuid4(), cpus=cpus, memory=memory,
+                                 volume=volume, mac=mac, pool=pool, net=net))
+PY
     $VIRSH create "$xml" >/dev/null
     rm -f "$xml"
 }
@@ -176,7 +176,7 @@ log "target IP = $TARGET_IP"
 
 log "step 2: starting Kali on $NET"
 T0=$(date +%s)
-start_vm "$DOM_K" 2 4096 kali-run.qcow2 "$MAC_K"
+start_vm "$DOM_K" 1 4096 kali-run.qcow2 "$MAC_K"
 log "waiting for Kali DHCP lease (up to ${TIMEOUT}s)..."
 KALI_IP=$(wait_ip "$MAC_K" "$T0") || fail "Kali got no DHCP IP (network broken)"
 log "kali IP   = $KALI_IP"
@@ -205,22 +205,13 @@ for attempt in 1 2 3 4 5; do
 done
 
 echo
-log "info: Kali -> internet (1.1.1.1), expected to be unreachable"
-if kali_exec /bin/ping -c 1 -W 3 1.1.1.1 >/dev/null; then
-    INET="REACHABLE (network is NOT isolated!)"
-else
-    INET="unreachable (isolated, as intended)"
-fi
-
-echo
 echo "------------------------------------------------------------"
 echo "  target IP : $TARGET_IP"
 echo "  kali   IP : $KALI_IP"
-echo "  internet  : $INET"
+echo "  network   : $NET (no forwarding)"
 echo "------------------------------------------------------------"
 [ "$PING_OK" = 1 ] || fail "no reply from target $TARGET_IP"
 echo "RESULT: PASS - Kali ($KALI_IP) reached target ($TARGET_IP)"
-
 if [[ "${G07_DESKTOP:-0}" == 1 ]]; then
     python3 "$ROOT/workadventure/maps/g07/viewer.py"
 fi
