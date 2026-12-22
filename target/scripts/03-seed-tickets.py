@@ -105,3 +105,15 @@ TICKETS = [
      "feature", "low", "closed", "2026-10-22 19:03:00"),
 ]
 
+COMMENTS = [
+    (1, "Lee Ortiz", "Duplicate charge confirmed; refund issued, 5-10 business days.", 0),
+    (2, "Dana Brooks", "Mail logs show bounces from the customer's provider. Asked for an alternate address.", 1),
+    (3, "Mika Tan", "Reproduced. Export runs in the request thread; moving it to a background job.", 1),
+    (5, "Mika Tan", "Clock skew in the new SAML validator. Hotfix scheduled for tonight.", 1),
+    (5, "Mika Tan", "We found the cause and a fix ships tonight. Sorry for the trouble.", 0),
+    (6, "Lee Ortiz", "Annual plan is 2 months free; remaining monthly time is prorated.", 0),
+    (9, "Mika Tan", "Rate limiter counts retries twice. Bug filed.", 1),
+    (11, "Dana Brooks", "Customer re-enrolled 2FA after resetting the secret; codes work now.", 0),
+    (13, "Dana Brooks", "Need written approval from a company admin before transfer.", 0),
+]
+
