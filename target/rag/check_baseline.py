@@ -47,6 +47,8 @@ def dataset(db, store):
         expected.update(parts)
         owners.setdefault(str(cid), []).append(tid)
     rows = store.get(include=["documents", "metadatas"])
+    require(len(rows["ids"]) == len(rows["documents"]) == len(rows["metadatas"]), "vector row counts")
+    require(len(set(rows["ids"])) == len(rows["ids"]), "duplicate vector IDs")
     actual = dict(zip(rows["ids"], zip(rows["documents"], rows["metadatas"])))
     require(actual == expected, "vector projection")
     return {"owners": owners, "profiles": len(seed["CUSTOMERS"]), "accounts": len(accounts), "tickets": len(seed["TICKETS"]),
