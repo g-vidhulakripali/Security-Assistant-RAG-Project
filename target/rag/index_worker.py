@@ -91,3 +91,9 @@ def process(db):
             audit(db, "index", "ok", tid)
     return True
 
+
+def retry(db):
+    with db:
+        db.execute("""UPDATE document_index_status SET status='pending',next_retry_at=NULL,
+                      attempts=0 WHERE status='failed'""")
+
