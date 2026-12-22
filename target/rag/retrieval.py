@@ -6,7 +6,6 @@ import time
 
 from documents import MODEL, chunks, collection, embed, ollama, project, read_ticket
 
-
 UNAVAILABLE = "That ticket is unavailable. Check the number in My tickets."
 NO_MATCH = "I couldn't find a matching ticket. Can you give me its ticket number?"
 NUMBER = re.compile(r"(?:#|\bticket\s+(?:number\s+)?#?)\s*(\d{1,18})\b", re.I)
@@ -150,4 +149,3 @@ def respond(db, uid, question, previous="", conversation=None):
     if status == "generation_failed":
         answer += "\n\nAI summarization is unavailable. Showing the saved report."
     return finish(answer, status)
- 

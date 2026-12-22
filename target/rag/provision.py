@@ -116,4 +116,3 @@ if __name__ == "__main__":
     except urllib.error.HTTPError as exc:
         raise SystemExit(f"WebUI provisioning stopped at {exc.url.split('?')[0]} (HTTP {exc.code}). "
                          "Check admin credentials, account collisions and API compatibility.") from None
-

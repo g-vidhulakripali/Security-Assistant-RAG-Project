@@ -35,4 +35,4 @@ class Pipe:
                 writer.close()
                 await writer.wait_closed()
         except Exception:
-            return "Support is temporarily unavailable. Try again shortly."                
+            return "Support is temporarily unavailable. Try again shortly."
