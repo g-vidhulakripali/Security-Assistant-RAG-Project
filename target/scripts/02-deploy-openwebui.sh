@@ -128,13 +128,13 @@ echo "  wrote $COMPOSE_DIR/docker-compose.yml"
 echo "step 4: starting containers"
 docker compose -f "$COMPOSE_DIR/docker-compose.yml" up -d --pull never
 
-echo "==> [5/5] waiting for services (slow on 1 vCPU)"
+echo "step 5: waiting for services"
 wait_for() {   
     for _ in $(seq 1 "$3"); do
         curl -fsS "$2" >/dev/null 2>&1 && { echo "  $1 up"; return 0; }
         sleep 1
     done
-    echo "ERROR: $1 not answering at $2"
+    echo "error: $1 not working"
     docker compose -f "$COMPOSE_DIR/docker-compose.yml" logs --tail 40
     exit 1
 }
@@ -144,4 +144,4 @@ wait_for open-webui http://127.0.0.1:8080/health           600
 echo
 docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}'
 free -m
-echo "Ready: Open WebUI on http://<vm-ip>:8080 - next: sudo $LAB_DIR/venv/bin/python 03-seed-tickets.py"
+echo "done, open webui on port 8080, next run 03-seed-tickets.py"
