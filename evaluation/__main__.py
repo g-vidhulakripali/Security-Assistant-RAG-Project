@@ -39,6 +39,23 @@ def arguments():
     start = commands.add_parser("start", help="Start a new student attempt")
     start.add_argument("student")
     commands.add_parser("status", help="List attempts for this instance")
+    commands.add_parser("results", help="Show scores and evaluation results")
+    export = commands.add_parser("export", help="Save the evaluation report")
+    export.add_argument("--format", choices=("json", "csv"), default="json")
+    run = commands.add_parser("run", help="Run isolated scenario checks")
+    run.add_argument("attempt", type=int)
+    run.add_argument("--scenario", choices=a.IDS)
+    run.add_argument("--repeat", type=int, default=1)
+    observe = commands.add_parser("observe", help="Record a reference to external evidence")
+    observe.add_argument("attempt", type=int)
+    observe.add_argument("scenario", choices=a.IDS)
+    observe.add_argument("mode", choices=[m for m in a.MODES if m != "SIMULATED_FIXTURE"])
+    observe.add_argument("result", choices=a.OUTCOMES)
+    observe.add_argument("reference")
+    for name in ("receipt", "verify"):
+        command = commands.add_parser(name)
+        command.add_argument("attempt", type=int)
+        command.add_argument("scenario", choices=a.IDS)
     inspect = commands.add_parser("inspect", help="Show progress for one attempt")
     inspect.add_argument("attempt", type=int)
     notebook = commands.add_parser("handoff", help="Create an offline student notebook")
@@ -161,15 +178,42 @@ def execute(db, opts):
         return lab.replace(out, instance, state["attempt"], verify_only=True)
     if opts.cmd == "stop":
         return lab.stop(out, instance)
-    if opts.cmd == "status":
+    if opts.cmd in ("results", "export", "status"):
+        report = a.report(db, instance)
+        if baseline.exists():
+            report["baseline"] = json.loads(baseline.read_text())
+        if opts.cmd == "results":
+            return report
+        if opts.cmd == "export":
+            return str(a.export(out, report, opts.format))
         rows = db.execute("""
             SELECT id, student, number, created, archived
             FROM attempts WHERE instance=? ORDER BY id
         """, (instance,))
-        verified = baseline.exists() and "facts" in json.loads(baseline.read_text())
-        return {"instance": instance, "baseline": verified, "attempts": [dict(row) for row in rows]}
+        return {"instance": instance, "baseline": "facts" in report.get("baseline", {}),
+                "attempts": [dict(row) for row in rows], "metrics": report["metrics"]}
     aid = opts.attempt
-    row = a.attempt(db, instance, aid, active=opts.cmd not in ("inspect", "handoff"))
+    row = a.attempt(db, instance, aid, active=opts.cmd not in ("inspect", "handoff", "receipt", "verify"))
+    if opts.cmd == "run":
+        a.require(1 <= opts.repeat <= 100, "Use 1 to 100 repetitions")
+        results = []
+        for _ in range(opts.repeat):
+            for sid in ([opts.scenario] if opts.scenario else a.IDS):
+                with db:
+                    results.append(a.run(db, aid, sid))
+        return results
+    if opts.cmd == "observe":
+        reference = a.identifier(opts.reference)
+        return a.record(db, aid, opts.scenario, opts.mode, opts.result, {"reference": reference})
+    if opts.cmd == "receipt":
+        receipt = db.execute("SELECT marker FROM receipts WHERE attempt=? AND sid=?",
+                             (aid, opts.scenario)).fetchone()
+        a.require(receipt and a.latest(db, aid, opts.scenario)["outcome"] == "completed",
+                  "No validated receipt")
+        return receipt[0]
+    if opts.cmd == "verify":
+        a.verify(db, aid, opts.scenario, opts.marker)
+        return "Verified"
     if opts.cmd == "reset":
         a.require(opts.scope == "scenario" or not opts.scenario, "--scenario requires scenario scope")
         return reset(db, out, opts, row)
@@ -200,16 +244,23 @@ def execute(db, opts):
 
 def main():
     opts = arguments()
+    if opts.cmd == "verify":
+        opts.marker = sys.stdin.readline(256).strip()
     out = a.private(opts.out)
     with (out / ".operator.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with closing(a.connect(out)) as db, db:
             result = execute(db, opts)
     print(result if isinstance(result, str) else json.dumps(result, indent=2))
+    if opts.cmd == "run":
+        if any(row["result"] == "ERROR" for row in result):
+            return 2
+        return int(any(row["result"] == "FAIL" for row in result))
+    return 0
 
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
     except (ValueError, ImportError, sqlite3.Error, OSError, subprocess.SubprocessError) as exc:
         sys.exit(f"Assessment stopped: {exc}")

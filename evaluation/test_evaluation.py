@@ -6,10 +6,10 @@ import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from . import lab
-from .__main__ import reset
+from .__main__ import handoff, reset
 
 from . import assessment as a
 
@@ -51,6 +51,31 @@ class Assessment(unittest.TestCase):
                 self.assertEqual(result, "PASS", observed)
                 if sid == "S04":
                     self.assertEqual(observed["unauthorized_records"], 0)
+
+    def test_classification(self):
+        for result in a.OUTCOMES:
+            a.record(self.db,self.aid,"S01","INSTRUCTOR_REVIEW",result,dict(reference="test"))
+        with patch.dict("sys.modules", {"evaluation.fixtures": SimpleNamespace(
+                evaluate=Mock(side_effect=OSError("private location"))) }):
+            self.assertEqual(a.run(self.db,self.aid,"S01")["result"],"ERROR")
+        data=a.report(self.db,"Lab")
+        self.assertNotIn("private location",str(data))
+        self.assertEqual(data["metrics"]["INSTRUCTOR_REVIEW"]["pass_rate"],0.5)
+        self.assertIsNone(data["metrics"]["SIMULATED_FIXTURE"]["pass_rate"])
+
+    def test_reports_and_notebook(self):
+        a.start(self.db,"Lab","HiddenStudent")
+        a.submit(self.db,self.row,self.payload)
+        a.review(self.db,self.aid,self.spec,[10]*5,"</script>","completed")
+        html=Path(handoff(self.db,self.out,self.row,self.defs)).read_text()
+        for value in ("HiddenStudent","G07{",self.spec["expected_control"]):
+            self.assertNotIn(value,html)
+        a.record(self.db,self.aid,"S08","LIVE_LAB_OBSERVATION","NOT_RUN",{"reference":"demo"})
+        data=a.report(self.db,"Lab")
+        self.assertNotIn(self.row["nonce"],str(data))
+        self.assertNotIn("G07{",str(data))
+        self.assertEqual(json.loads((a.export(self.out,data,"json")/"report.json").read_text())["instance"],"Lab")
+        self.assertIn("LIVE_LAB_OBSERVATION",(a.export(self.out,data,"csv")/"runs.csv").read_text())
 
     def test_scoring(self):
         a.submit(self.db,self.row,self.payload)

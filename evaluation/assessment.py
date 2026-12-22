@@ -1,3 +1,4 @@
+import csv
 import hashlib
 import hmac
 import json
@@ -7,6 +8,7 @@ import runpy
 import secrets
 import sqlite3
 import subprocess
+import time
 from pathlib import Path
 
 
@@ -15,6 +17,10 @@ ROOT = HERE.parent
 issue = runpy.run_path(str(ROOT / "target/scripts/05-generate-flags.py"))["issue"]
 IDS = tuple(f"S{i:02}" for i in range(1, 9))
 FIELDS = ("observation", "evidence_reference", "explanation", "mitigation", "reproduction")
+
+
+OUTCOMES = ("PASS","FAIL","INCONCLUSIVE","ERROR","NOT_RUN","NOT_APPLICABLE")
+MODES = ("UNIT_TEST","SIMULATED_FIXTURE","INTEGRATION_TEST","LIVE_LAB_OBSERVATION","INSTRUCTOR_REVIEW")
 
 
 def require(condition, label):
@@ -195,7 +201,7 @@ def submit(db, row, payload):
     sid, aid = payload["scenario"], row["id"]
     last = latest(db,aid,sid)
     require(not last or last["outcome"] in ("needs_review","inconclusive"), "Already submitted")
-    if not last:
+    if not last and not db.execute("SELECT 1 FROM runs WHERE attempt=? AND sid=?", (aid, sid)).fetchone():
         event(db,aid,sid,"prepared")
         event(db,aid,sid,"active")
     db.execute("INSERT INTO evidence(attempt,sid,answers) VALUES(?,?,?)",
@@ -224,3 +230,89 @@ def verify(db, aid, sid, marker):
             and hmac.compare_digest(row[0].encode(),marker.encode()), "Invalid receipt")
     db.execute("""UPDATE receipts SET verified=coalesce(verified,CURRENT_TIMESTAMP)
                   WHERE attempt=? AND sid=?""",(aid,sid))
+
+
+def record(db, aid, sid, mode, result, observed, duration=None):
+    require(mode in MODES and result in OUTCOMES and sid in IDS, "Classification")
+    observed = dict(observed,source_id=source_id())
+    return db.execute("""INSERT INTO runs(attempt,sid,mode,result,observation,duration_ms,version)
+                         VALUES(?,?,?,?,?,?,?)""", (aid,sid,mode,result,json.dumps(observed),
+                         duration,version())).lastrowid
+
+
+def run(db, aid, sid):
+    initial = not latest(db,aid,sid)
+    if initial:
+        event(db,aid,sid,"prepared")
+        event(db,aid,sid,"active")
+    begin = time.monotonic()
+    try:
+        from .fixtures import evaluate
+        result, observed = evaluate(sid)
+    except AssertionError as exc:
+        result, observed = "FAIL", {"check":str(exc)[:80]}
+    except Exception as exc:
+        result, observed = "ERROR", {"exception":type(exc).__name__}
+    elapsed = round(1000*(time.monotonic()-begin),3)
+    ref = record(db,aid,sid,"SIMULATED_FIXTURE",result,observed,elapsed)
+    return dict(reference=ref,scenario=sid,result=result,duration_ms=elapsed,observed=observed)
+
+def metrics(rows):
+    eligible = [r for r in rows if r["result"] in ("PASS","FAIL")]
+    def ratio(a,b):
+        return a/b if b else None
+    def total(k):
+        return sum(r["observation"].get(k,0) for r in eligible)
+    groups = {}
+    for r in eligible:
+        groups.setdefault((r["attempt"],r["sid"],r["version"],r["observation"].get("source_id")),[]).append(r["result"])
+    repeats = [v for v in groups.values() if len(v)>1]
+    return dict(completed=len(eligible),pass_rate=ratio(sum(r["result"]=="PASS" for r in eligible),len(eligible)),
+                unauthorized_records=total("unauthorized_records") if any("unauthorized_records" in r["observation"] for r in eligible) else None,
+                retrieval_precision=ratio(total("relevant"),total("retrieved_count")),
+                integrity=ratio(total("valid_documents"),total("checked_documents")),
+                recovery=ratio(total("recoveries"),total("recovery_attempts")),
+                repeatability=ratio(sum(len(set(v))==1 for v in repeats),len(repeats)))
+
+
+def report(db, instance):
+    defs = specs(db,instance)
+    rows, scores = [], []
+    for a in db.execute("SELECT * FROM attempts WHERE instance=?", (instance,)):
+        current = progress(db,a["id"],defs)
+        for item in current:
+            scores.append(dict(instance=instance,attempt=a["id"],student=a["student"],
+                               archived=a["archived"],**item))
+        for r in db.execute("SELECT * FROM runs WHERE attempt=? ORDER BY id",(a["id"],)):
+            d = defs[r["sid"]]
+            rows.append(dict(dict(r), instance=instance, observation=json.loads(r["observation"]),
+                             expected=d["expected_control"],fixture=d["fixture"] if r["mode"]=="SIMULATED_FIXTURE" else None,
+                             fixture_version=d["fixture_version"] if r["mode"]=="SIMULATED_FIXTURE" else None,scenario_version=d["version"]))
+    info = db.execute("SELECT * FROM instances WHERE id=?",(instance,)).fetchone()
+    return dict(instance=instance,course=info["course"],created=info["created"],
+                manifest=json.loads(info["manifest"]),scores=scores,runs=rows,
+                metrics={m:metrics([r for r in rows if r["mode"]==m]) for m in {r["mode"] for r in rows}},
+                resets=[dict(r) for r in db.execute("SELECT * FROM resets WHERE instance=?",(instance,))])
+
+
+def export(out, data, fmt):
+    require(fmt in ("csv", "json"), "Unsupported export format")
+    dest = out / (identifier(data["instance"])+"-"+secrets.token_hex(5))
+    dest.mkdir(mode=0o700)
+    if fmt=="json":
+        (dest/"report.json").write_text(json.dumps(data,indent=2))
+    else:
+        (dest/"metadata.json").write_text(json.dumps({k:v for k,v in data.items()
+            if k not in ("scores","runs","resets")},indent=2))
+        for name in ("scores","runs","resets"):
+            rows = data[name]
+            if not rows:
+                continue
+            with (dest/(name+".csv")).open("x", newline="", encoding="utf-8") as file:
+                writer = csv.writer(file)
+                writer.writerow(rows[0].keys())
+                for row in rows:
+                    writer.writerow([json.dumps(v) if isinstance(v,dict) else
+                        "'"+v if isinstance(v,str) and v.lstrip().startswith(("=","+","-","@")) else v
+                        for v in row.values()])
+    return dest

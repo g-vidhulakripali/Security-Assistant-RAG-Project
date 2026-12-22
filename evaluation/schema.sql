@@ -56,4 +56,8 @@ CREATE TABLE IF NOT EXISTS resets (
     created TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS runs(
+ id INTEGER PRIMARY KEY, attempt INTEGER REFERENCES attempts, sid TEXT, mode TEXT,
+ result TEXT, observation TEXT, duration_ms REAL, version TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
+
 PRAGMA user_version = 1;
