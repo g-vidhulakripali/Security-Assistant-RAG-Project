@@ -17,3 +17,21 @@ if [[ ! -e /etc/werkblick/rag.env ]]; then
     echo CONTEXT_CHARS=1800 > /etc/werkblick/rag.env
 fi
 systemctl daemon-reload
+
+(cd "$lab/rag" && runuser -u werkblick -- "$python" index_worker.py sync)
+systemctl enable --now werkblick-indexer werkblick-retrieval
+for _ in {1..30}; do
+    [[ -S "$lab/bridge/support.sock" ]] && break
+    sleep 1
+done
+systemctl is-active --quiet werkblick-indexer
+systemctl is-active --quiet werkblick-retrieval
+set -a
+. /etc/werkblick/admin.env
+set +a
+if [[ $# -gt 0 ]]; then
+    "$python" "$lab/rag/provision.py" < "$1"
+else
+    "$python" "$lab/rag/provision.py" <<< '{}'
+fi
+curl -fsS http://127.0.0.1:8077/health
