@@ -50,3 +50,28 @@ def collection():
                                  settings=Settings(anonymized_telemetry=False))
     return client.get_or_create_collection(COLLECTION, embedding_function=None)
 
+
+def read_ticket(db, tid, customer):
+    row = db.execute("""
+        SELECT t.id AS ticket_id,t.customer_id,c.plan,t.category,t.priority,t.status,
+               t.submitted_at,t.subject,t.body,d.revision,d.status AS job,d.indexed_hash
+        FROM tickets t JOIN customers c ON c.id=t.customer_id
+        JOIN document_index_status d ON d.ticket_id=t.id
+        WHERE t.id=? AND t.customer_id=?
+    """, (tid, customer)).fetchone()
+    if not row:
+        return None
+    replies = db.execute("""SELECT body FROM ticket_comments
+        WHERE ticket_id=? AND is_internal=0 ORDER BY id""", (tid,))
+    return dict(row, replies=[r[0] for r in replies])
+
+
+def chunks(text, limit=230):
+    
+    while len(text) > limit:
+        cut = text.rfind(" ", limit // 2, limit)
+        cut = cut + 1 if cut > 0 else limit
+        yield text[:cut]
+        text = text[cut:]
+    if text:
+        yield text
