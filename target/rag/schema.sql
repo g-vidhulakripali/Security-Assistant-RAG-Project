@@ -11,3 +11,16 @@ CREATE TABLE IF NOT EXISTS document_index_status (
  indexed_at TEXT,
  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE INDEX IF NOT EXISTS index_jobs ON document_index_status(status,next_retry_at,ticket_id);
+CREATE TABLE IF NOT EXISTS ai_interactions (
+ id INTEGER PRIMARY KEY,
+ customer_id INTEGER NOT NULL REFERENCES customers(id),
+ external_user_id TEXT NOT NULL,
+ conversation_id TEXT,
+ model TEXT NOT NULL,
+ retrieval_type TEXT NOT NULL,
+ retrieved_ticket_ids TEXT NOT NULL,
+ response_status TEXT NOT NULL,
+ latency_ms INTEGER NOT NULL,
+ created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
