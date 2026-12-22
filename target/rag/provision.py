@@ -26,3 +26,27 @@ def api(path, body=None, token=None):
 
 def sign_in(email, password):
     return api("/api/v1/auths/signin", dict(email=email, password=password))
+
+
+def link(db, admin, customer, passwords):
+    cid, name, email, username, existing = customer
+    approved = json.loads(os.getenv("VERIFIED_WEBUI_IDS", "{}")).get(username)
+    uid = existing or approved
+    token = None
+    if not uid:
+        # Never adopt an existing address. A collision needs instructor review.
+        password = passwords.get(username, username.title() + "-Lab-2026!")
+        created = api("/api/v1/auths/add", dict(name=name, email=email, password=password,
+                                              role="user"), admin)
+        uid = created["id"]
+        token = created["token"]
+    user = api("/api/v1/users/" + uid, token=admin)
+    if not uid or user["id"] != uid or user["role"] != "user" or user["email"] != email:
+        raise SystemExit(f"WebUI identity mismatch for customer {cid}")
+    if not existing:
+        with db:
+            db.execute("""INSERT INTO account_links(customer_id,provider,external_user_id)
+                          VALUES(?,'openwebui',?)""", (cid, uid))
+            db.execute("""INSERT INTO audit_logs(customer_id,event_type,result)
+                          VALUES(?,'account_link','ok')""", (cid,))
+    return uid, token
