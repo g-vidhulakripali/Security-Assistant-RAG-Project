@@ -97,3 +97,53 @@ def retry(db):
         db.execute("""UPDATE document_index_status SET status='pending',next_retry_at=NULL,
                       attempts=0 WHERE status='failed'""")
 
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("command", choices=["serve", "sync", "status", "reconcile", "retry-failed"])
+    cmd = parser.parse_args().command
+    with closing(connect()) as db:
+        if cmd == "status":
+            for row in db.execute("""SELECT ticket_id,status,revision,attempts,last_error,next_retry_at
+                                      FROM document_index_status ORDER BY ticket_id"""):
+                print(*row)
+            return
+        if cmd == "retry-failed":
+            return retry(db)
+        if cmd == "reconcile":
+            print("repairs:", reconcile(db))
+            return
+        lock = os.path.join(os.path.dirname(db.execute("PRAGMA database_list").fetchone()[2]), ".index.lock")
+        with open(lock, "a") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            recover(db)
+            if cmd == "sync":
+                retry(db)
+                reconcile(db)
+                while process(db):
+                    if db.execute("SELECT 1 FROM document_index_status WHERE status='failed'").fetchone():
+                        raise SystemExit("sync failed. Check ollama and chroma.")
+                if reconcile(db) or db.execute(
+                    "SELECT 1 FROM document_index_status WHERE status!='indexed'"
+                ).fetchone():
+                    raise SystemExit("Index changed, run sync again.")
+                print("all tickets indexed.")
+                return
+            check_at = 0
+            while True:
+
+                signal.alarm(180)
+                if time.monotonic() >= check_at:
+                    try:
+                        reconcile(db)
+                    except Exception:
+                        collection.cache_clear()
+                        with db:
+                            audit(db, "reconcile", "unavailable")
+                    check_at = time.monotonic() + 300
+                if not process(db):
+                    time.sleep(2)
+
+
+if __name__ == "__main__":
+    main()
