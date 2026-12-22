@@ -46,3 +46,13 @@ CREATE INDEX IF NOT EXISTS idx_tickets_customer ON tickets(customer_id);
 CREATE INDEX IF NOT EXISTS idx_tickets_status   ON tickets(status);
 """
 
+CUSTOMERS = [
+    (1, "Alice Weber", "alice@werkblick.example", "Werkblick Software", "pro"),
+    (2, "Bob Fischer", "bob@werkblick.example", "Werkblick Software", "enterprise"),
+    (3, "Clara Schmidt", "clara@werkblick.example", "Werkblick Software", "free"),
+    (4, "Daniel Becker", "daniel@werkblick.example", "Werkblick Software", "pro"),
+    (5, "Emma Wagner", "emma@werkblick.example", "Werkblick Software", "enterprise"),
+]
+
+AGENTS = [(1, "Dana Brooks", "tier1"), (2, "Mika Tan", "tier2"), (3, "Lee Ortiz", "billing")]
+
