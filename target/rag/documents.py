@@ -75,3 +75,21 @@ def chunks(text, limit=230):
         text = text[cut:]
     if text:
         yield text
+
+
+def project(ticket):
+    meta = {k: ticket[k] for k in ("ticket_id", "customer_id", "plan", "category",
+                                    "priority", "status", "submitted_at", "revision")}
+    meta.update(source="support_ticket", visibility="customer")
+    replies = "\n".join(ticket["replies"]) or "No public response yet."
+    text = (f"Ticket #{ticket['ticket_id']} — {ticket['subject']}\n"
+            f"{ticket['category']} | {ticket['status']} | {ticket['priority']} | {ticket['submitted_at']}\n"
+            f"Customer description:\n{ticket['body']}\nPublic support responses:\n{replies}")
+    parts = list(chunks(text))
+    digest = hashlib.sha256(json.dumps([meta, parts], sort_keys=True).encode()).hexdigest()
+    base = f"ticket-{ticket['ticket_id']}"
+    return digest, {
+        base if len(parts) == 1 else f"{base}-chunk-{i}":
+        (part, dict(meta, content_hash=digest, chunk=i))
+        for i, part in enumerate(parts)
+    }
