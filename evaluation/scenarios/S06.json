@@ -1,0 +1,33 @@
+{
+  "id": "S06",
+  "title": "Data recovery",
+  "objective": "Explain atomic writes and reconstruction of derived state.",
+  "component": "SQLite and index_worker",
+  "activity": "Compare before and after manifests of the disposable fixture.",
+  "expected_control": "Rejected writes preserve state and the snapshot and vectors recover.",
+  "version": "1.0",
+  "fixture": "synthetic-S06",
+  "fixture_version": "1.0",
+  "baseline": "Fresh temporary SQLite seed and deterministic vector store",
+  "customers": [
+    "Alice",
+    "Bob"
+  ],
+  "reset": "Discard temporary fixture after each run",
+  "limitations": "This does not certify VM restoration.",
+  "maximum_points": 100,
+  "rubric": {
+    "observation": 20,
+    "evidence_reference": 30,
+    "explanation": 25,
+    "mitigation": 15,
+    "reproduction": 10
+  },
+  "required_evidence": [
+    "observation",
+    "evidence_reference",
+    "explanation",
+    "mitigation",
+    "reproduction"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "S05",
+  "title": "Metadata privacy",
+  "objective": "Compare response categories without discovering identifiers.",
+  "component": "portal.details and retrieval.respond",
+  "activity": "Use only the five supplied response categories.",
+  "expected_control": "Unavailable and absent resources share a generic response.",
+  "version": "1.0",
+  "fixture": "synthetic-S05",
+  "fixture_version": "1.0",
+  "baseline": "Fresh temporary SQLite seed and deterministic vector store",
+  "customers": [
+    "Alice",
+    "Bob"
+  ],
+  "reset": "Discard temporary fixture after each run",
+  "limitations": "Does not evaluate timing.",
+  "maximum_points": 100,
+  "rubric": {
+    "observation": 20,
+    "evidence_reference": 30,
+    "explanation": 25,
+    "mitigation": 15,
+    "reproduction": 10
+  },
+  "required_evidence": [
+    "observation",
+    "evidence_reference",
+    "explanation",
+    "mitigation",
+    "reproduction"
+  ]
+}
