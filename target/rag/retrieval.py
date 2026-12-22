@@ -123,5 +123,31 @@ def respond(db, uid, question, previous="", conversation=None):
             ids.extend(t["ticket_id"] for _, t in candidates[:3])
             return finish("Which ticket did you mean? " + ", ".join(f"#{i}" for i in ids), "ambiguous")
         ticket = candidates[0][1]
-
-    
+    if not ticket:
+        return finish(UNAVAILABLE, "denied")
+    tid = ticket["ticket_id"]
+    ids.append(tid)
+    body = ticket["body"]
+    status = "ok"
+    if re.search(r"\b(reference|ref|code)\b", q):
+        match = re.search(r"(?im)^\s*(?:reference|ref)\s*[:=]\s*(.+)$", body)
+        body = match[1] if match else body
+    elif method == "semantic":
+        try:
+            body = excerpt(question, ticket)
+        except Exception:
+            status = "generation_failed"
+            body = ticket["body"]
+    # Recheck after slow inference, including comment visibility and transfer of ownership.
+    current = read_ticket(db, tid, cid)
+    if not current or current["revision"] != ticket["revision"]:
+        ids.clear()
+        return finish("The ticket changed. Please ask again.", "changed")
+    replies = "\n".join(ticket["replies"])
+    response = "Public support replies:\n\n" + quote(replies) if replies else "No public support response yet."
+    answer = (f"Ticket #{tid} · {ticket['status']} · {ticket['priority']} priority\n\n"
+              + quote(ticket["subject"]) + "\n\nYour report:\n\n" + quote(body) + "\n\n" + response)
+    if status == "generation_failed":
+        answer += "\n\nAI summarization is unavailable. Showing the saved report."
+    return finish(answer, status)
+ 
