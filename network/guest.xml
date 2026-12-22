@@ -1,0 +1,28 @@
+<domain type="kvm">
+  <name>{name}</name>
+  <uuid>{uuid}</uuid>
+  <vcpu>{cpus}</vcpu>
+  <memory unit="MiB">{memory}</memory>
+  <os><type arch="x86_64">hvm</type></os>
+  <features><acpi/><apic/></features>
+  <cpu mode="host-passthrough"/>
+  <devices>
+    <disk type="volume" device="disk">
+      <driver name="qemu" type="qcow2"/>
+      <source pool="{pool}" volume="{volume}"/>
+      <target dev="vda" bus="virtio"/>
+    </disk>
+    <interface type="network">
+      <source network="{net}"/>
+      <mac address="{mac}"/>
+      <model type="virtio"/>
+    </interface>
+    <channel type="unix">
+      <target type="virtio" name="org.qemu.guest_agent.0"/>
+    </channel>
+    <serial type="pty"/>
+    <console type="pty"/>
+    <video><model type="vga"/></video>
+    <graphics type="vnc" listen="127.0.0.1"/>
+  </devices>
+</domain>
