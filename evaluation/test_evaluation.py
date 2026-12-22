@@ -1,8 +1,15 @@
 import json
 import shutil
+import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from . import lab
+from .__main__ import reset
 
 from . import assessment as a
 
@@ -92,3 +99,102 @@ class Assessment(unittest.TestCase):
         self.assertEqual(current["state"], "evidence_submitted")
         self.assertEqual(current["points"], 0)
         self.assertEqual(current["feedback"], "")
+
+    @unittest.skipUnless((a.ROOT / "target/portal/test_portal.py").is_file(), "Requires target/portal/test_portal.py")
+    def test_fixture_reset(self):
+        with self.db:
+            a.submit(self.db,self.row,self.payload)
+            a.review(self.db,self.aid,self.spec,[10]*5,"OK","completed")
+        opts=SimpleNamespace(instance="Lab",scope="scenario",scenario="S01",dry_run=False)
+        reset(self.db,self.out,opts,self.row)
+        self.assertEqual(a.latest(self.db,self.aid,"S04")["points"],50)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM receipts").fetchone()[0],1)
+
+    def test_reset_failure_and_archive(self):
+        with self.db:
+            a.submit(self.db,self.row,self.payload)
+        opts=SimpleNamespace(instance="Lab",scope="attempt",dry_run=True)
+        with patch.object(lab,"replace",return_value={"delete":[]}) as replace:
+            reset(self.db,self.out,opts,self.row)
+            self.assertEqual(replace.call_count,1)
+        self.assertFalse(list(self.out.glob("archive*")))
+        opts.dry_run=False
+        with patch.object(lab,"replace",side_effect=[{},TimeoutError()]):
+            with self.assertRaises(TimeoutError):
+                reset(self.db,self.out,opts,self.row)
+        self.assertEqual(self.db.execute("SELECT status FROM resets").fetchone()[0],"error")
+        self.assertFalse(a.attempt(self.db,"Lab",self.aid)["archived"])
+        with patch.object(lab,"replace",return_value={"verified":True}):
+            reset(self.db,self.out,opts,self.row)
+        self.assertTrue(a.attempt(self.db,"Lab",self.aid,False)["archived"])
+        self.assertTrue(a.latest(self.db,self.aid,"S04"))
+        with self.db:
+            other=a.start(self.db,"Lab","Student")
+        self.assertFalse(a.latest(self.db,other,"S04"))
+
+    def test_stop_only_unassigned(self):
+        manifest = dict(instance="Lab", id="a"*20, environment=["network","pool"])
+        state = lab.generation(manifest, self.aid)
+        lab.write(self.out/"Lab.baseline.json", manifest)
+        journal = self.out/"Lab.runtime.json"
+        lab.write(journal, state)
+        with patch.object(lab, "network", return_value=("network","pool")), \
+             patch.object(lab, "owned", return_value=["managed-id"]), patch.object(lab, "virsh") as call:
+            with self.assertRaises(ValueError):
+                lab.stop(self.out, "Lab")
+            call.assert_not_called()
+            state.update(attempt=None, verified=True)
+            lab.write(journal, state)
+            lab.stop(self.out, "Lab")
+            call.assert_called_once_with("destroy", "managed-id")
+            self.assertFalse(json.loads(journal.read_text())["verified"])
+
+    def test_interrupted_release(self):
+        manifest = dict(instance="Lab", id="a"*20, environment=["network", "pool"], facts={},
+                        bases={"target": {}, "kali": {}})
+        state = lab.generation(manifest, None)
+        state["releasing"] = self.aid
+        lab.write(self.out / "Lab.baseline.json", manifest)
+        lab.write(self.out / "Lab.runtime.json", state)
+        with patch.object(lab, "network", return_value=("network", "pool")), patch.object(lab, "virsh") as call:
+            with self.assertRaises(ValueError):
+                lab.replace(self.out, "Lab", None, verify_only=True)
+            with self.assertRaises(ValueError):
+                lab.replace(self.out, "Lab", self.aid + 1, dry=True)
+            call.assert_not_called()
+            call.return_value = ""
+            plan = lab.replace(self.out, "Lab", self.aid, dry=True, release=True)
+            self.assertEqual(plan["delete"], [])
+
+    def test_ownership_guard(self):
+        manifest=dict(instance="Lab",id="a"*20,environment=["network","pool"],facts={},
+                      bases={"target":{},"kali":{}})
+        state=lab.generation(manifest,self.aid)
+        state["members"]["target"]["volume"]="../../other"
+        lab.write(self.out/"Lab.baseline.json",manifest)
+        lab.write(self.out/"Lab.runtime.json",state)
+        with patch.object(lab,"network",return_value=("network","pool")), patch.object(lab,"virsh") as call:
+            with self.assertRaises(ValueError):
+                lab.replace(self.out,"Lab",self.aid,dry=True)
+            call.assert_not_called()
+
+    @unittest.skipUnless(shutil.which("qemu-img") and shutil.which("qemu-io"),"QEMU required")
+    def test_three_overlay_generations(self):
+        def invoke(*args):
+            return subprocess.check_output(args,stderr=subprocess.STDOUT)
+        paths=[self.out/f"{role}.qcow2" for role in lab.ROLES]
+        for base in paths:
+            invoke("qemu-img","create","-f","qcow2",base,"2M")
+        expected=list(map(lab.digest,paths))
+        durations=[]
+        for i in range(3):
+            start=time.monotonic()
+            for base in paths:
+                child=base.with_suffix(f".{i}.qcow2")
+                invoke("qemu-img","create","-f","qcow2","-F","qcow2","-b",base,child)
+                invoke("qemu-img","compare",base,child)
+                invoke("qemu-io","-f","qcow2","-c","write -P 42 0 512",child)
+                invoke("qemu-io","-f","qcow2","-c","read -P 42 0 512",child)
+            self.assertEqual(list(map(lab.digest,paths)),expected)
+            durations.append(round((time.monotonic()-start)*1000,1))
+        print("Temporary disk pairs, ms:",durations)

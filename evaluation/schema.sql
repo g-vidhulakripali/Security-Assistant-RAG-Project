@@ -45,4 +45,15 @@ CREATE TABLE IF NOT EXISTS receipts(
  attempt INTEGER REFERENCES attempts, sid TEXT, marker TEXT UNIQUE,
  created TEXT DEFAULT CURRENT_TIMESTAMP, verified TEXT, PRIMARY KEY(attempt,sid));
 
+CREATE TABLE IF NOT EXISTS resets (
+    id INTEGER PRIMARY KEY,
+    instance TEXT NOT NULL REFERENCES instances(id),
+    attempt INTEGER NOT NULL REFERENCES attempts(id),
+    scope TEXT NOT NULL,
+    status TEXT NOT NULL,
+    details TEXT,
+    duration_ms REAL,
+    created TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
 PRAGMA user_version = 1;

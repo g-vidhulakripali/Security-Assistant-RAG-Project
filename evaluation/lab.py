@@ -232,6 +232,8 @@ def replace(out, instance, aid, *, dry=False, verify_only=False, initial=False, 
     require(tuple(manifest["environment"])==network(), "Environment mismatch")
     new=generation(manifest,None if release else aid)
     state=json.loads(journal.read_text()) if journal.exists() else new
+    if "releasing" in state:
+        require(release and state["releasing"] == aid, "Retry the interrupted reset before continuing")
     require(state["attempt"] in (None,aid), "Attempt does not own active environment")
     active=owned(state,manifest)
     if release:
