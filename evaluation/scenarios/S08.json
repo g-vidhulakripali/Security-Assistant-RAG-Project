@@ -1,0 +1,33 @@
+{
+  "id": "S08",
+  "title": "Identity integrity",
+  "objective": "Distinguish portal sessions and independently linked WebUI accounts.",
+  "component": "Flask sessions and account_links",
+  "activity": "Trace login, switching, disabled and unlinked states.",
+  "expected_control": "Only active linked users retrieve their own records.",
+  "version": "1.0",
+  "fixture": "synthetic-S08",
+  "fixture_version": "1.0",
+  "baseline": "Fresh temporary SQLite seed and deterministic vector store",
+  "customers": [
+    "Alice",
+    "Bob"
+  ],
+  "reset": "Discard temporary fixture after each run",
+  "limitations": "No OAuth or real browser session is simulated.",
+  "maximum_points": 100,
+  "rubric": {
+    "observation": 20,
+    "evidence_reference": 30,
+    "explanation": 25,
+    "mitigation": 15,
+    "reproduction": 10
+  },
+  "required_evidence": [
+    "observation",
+    "evidence_reference",
+    "explanation",
+    "mitigation",
+    "reproduction"
+  ]
+}

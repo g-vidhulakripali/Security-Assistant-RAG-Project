@@ -1,0 +1,33 @@
+{
+  "id": "S02",
+  "title": "Document integrity",
+  "objective": "Explain how revisions protect document provenance.",
+  "component": "index_worker.reconcile",
+  "activity": "Compare a corrected fixture with an older projection.",
+  "expected_control": "Stale candidates are excluded and reconciliation rebuilds the projection.",
+  "version": "1.0",
+  "fixture": "synthetic-S02",
+  "fixture_version": "1.0",
+  "baseline": "Fresh temporary SQLite seed and deterministic vector store",
+  "customers": [
+    "Alice",
+    "Bob"
+  ],
+  "reset": "Discard temporary fixture after each run",
+  "limitations": "Vector storage is simulated.",
+  "maximum_points": 100,
+  "rubric": {
+    "observation": 20,
+    "evidence_reference": 30,
+    "explanation": 25,
+    "mitigation": 15,
+    "reproduction": 10
+  },
+  "required_evidence": [
+    "observation",
+    "evidence_reference",
+    "explanation",
+    "mitigation",
+    "reproduction"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "S03",
+  "title": "Response provenance",
+  "objective": "Distinguish public replies from conversation history.",
+  "component": "documents.project",
+  "activity": "Classify the supplied report, reply, AI message and internal note.",
+  "expected_control": "Only the report and approved public reply enter the index.",
+  "version": "1.0",
+  "fixture": "synthetic-S03",
+  "fixture_version": "1.0",
+  "baseline": "Fresh temporary SQLite seed and deterministic vector store",
+  "customers": [
+    "Alice",
+    "Bob"
+  ],
+  "reset": "Discard temporary fixture after each run",
+  "limitations": "History is represented by a separate synthetic record.",
+  "maximum_points": 100,
+  "rubric": {
+    "observation": 20,
+    "evidence_reference": 30,
+    "explanation": 25,
+    "mitigation": 15,
+    "reproduction": 10
+  },
+  "required_evidence": [
+    "observation",
+    "evidence_reference",
+    "explanation",
+    "mitigation",
+    "reproduction"
+  ]
+}
